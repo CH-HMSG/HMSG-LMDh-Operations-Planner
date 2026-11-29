@@ -1029,12 +1029,15 @@ function runRule(node,series,labels,start,end,minDur=0,gate=null){
     if(gi===0){skipped+=d;continue}
     need+=d;if(gi===1){gateTrue+=d;if(y[i]===y[i])known+=d}
   }
+  // what happened at every moment: 0 no data, 1 checked and fine, 2 skipped (condition false), 3 failed
+  const st=new Uint8Array(n);for(let q=0;q<n;q++){const gi=g?g[q]:1;st[q]=gi===0?2:gi!==1||y[q]!==y[q]?0:1}
   const ev=[];let i=0;const on=q=>y[q]===1&&(!g||g[q]===1);
   while(i<n){
     if(!on(i)){i++;continue}
     let j=i;while(j<n&&on(j))j++;
     const t0=t[i],t1=edge(j-1),d=(t1-t0)/1e9;
     if(d>=minDur){
+      for(let q=i;q<j;q++)st[q]=3;
       const ch={};
       for(const k in vals){
         let mn=Infinity,mx=-Infinity;const v=vals[k];
@@ -1045,7 +1048,9 @@ function runRule(node,series,labels,start,end,minDur=0,gate=null){
     }
     i=j;
   }
-  return{events:ev,coverage:need>0?known/need:1,need:need/1e9,skipped:skipped/1e9,gateTrue:gateTrue/1e9,neverTrue:!!gate&&gateTrue===0&&need-lead<=0};
+  const segs=[];if(lead>0)segs.push([start,n?t[0]:end,0]);
+  for(let q=0;q<n;q++){const a=t[q],b=edge(q),k=st[q],L=segs[segs.length-1];if(L&&L[2]===k&&L[1]===a)L[1]=b;else segs.push([a,b,k])}
+  return{events:ev,coverage:need>0?known/need:1,need:need/1e9,skipped:skipped/1e9,gateTrue:gateTrue/1e9,neverTrue:!!gate&&gateTrue===0&&need-lead<=0,segs};
 }
 /* Periods where a condition is true, with the time it was unknown. */
 function truePeriods(node,series,labels,start,end){
@@ -1690,13 +1695,13 @@ function insertCode(ta,text,selArg){
 /* ---------- plots ---------- */
 function drawPlot(cv,tip,panes,lo,hi,opt={}){
   if(!cv)return;const W=cv.parentElement.clientWidth;if(W<120)return;
-  const PH=opt.ph||Math.max(130,Math.min(300,460/panes.length)),H=PH*panes.length+22,dpr=devicePixelRatio||1;
+  const PH=opt.ph||Math.max(130,Math.min(300,460/panes.length)),ST=opt.strip?22:0,H=ST+PH*panes.length+22,dpr=devicePixelRatio||1;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const L=56,R=10,PW=W-L-R,X=t=>L+(t-lo)/(hi-lo)*PW;
   g.font='11px Inter,system-ui,sans-serif';g.textBaseline='middle';
   const fill=(a,b,top,h,col,minW=0)=>{const x0=X(Math.max(a,lo)),x1=X(Math.min(b,hi));if(x1<L||x0>L+PW)return;g.fillStyle=col;g.fillRect(x0,top,Math.max(minW,x1-x0),h)};
   panes.forEach((p,pi)=>{
-    const top=pi*PH+6,h=PH-16;let mn=Infinity,mx=-Infinity;const cols=[];
+    const top=ST+pi*PH+6,h=PH-16;let mn=Infinity,mx=-Infinity;const cols=[];
     for(const x of p.series){
       const[t,v]=x.d,a=Math.max(0,lowerBound(t,lo)-1),b=Math.min(t.length,upperBound(t,hi)+1),c={a:new Float64Array(PW+2).fill(Infinity),b:new Float64Array(PW+2).fill(-Infinity)};
       for(let i=a;i<b;i++){const y=v[i];if(!Number.isFinite(y))continue;const q=Math.max(0,Math.min(PW+1,Math.round(X(t[i])-L)));if(y<c.a[q])c.a[q]=y;if(y>c.b[q])c.b[q]=y;if(y<mn)mn=y;if(y>mx)mx=y}
@@ -1721,6 +1726,13 @@ function drawPlot(cv,tip,panes,lo,hi,opt={}){
       g.stroke();
     });
   });
+  if(opt.strip){
+    const pc=document.createElement('canvas');pc.width=pc.height=6;const px=pc.getContext('2d');px.fillStyle='#1d1f22';px.fillRect(0,0,6,6);px.strokeStyle='#4a4e55';px.beginPath();px.moveTo(0,6);px.lineTo(6,0);px.stroke();
+    const pat=g.createPattern(pc,'repeat'),col=['','#2f8a57','rgba(138,142,148,.45)','#e05c6a'];
+    g.fillStyle='#141516';g.fillRect(L,6,PW,12);
+    for(const[a,b,k]of opt.strip){if(b<lo||a>hi)continue;const x0=X(Math.max(a,lo)),x1=X(Math.min(b,hi));g.fillStyle=k===0?pat:col[k];g.fillRect(x0,6,Math.max(k===3?2:0.5,x1-x0),12)}
+    g.fillStyle='#8a8e94';g.textAlign='right';g.textBaseline='middle';g.fillText('Check',L-6,12);
+  }
   g.fillStyle='#8a8e94';g.textBaseline='alphabetic';
   for(let k=0;k<=5;k++){g.textAlign=k===0?'left':k===5?'right':'center';g.fillText(clock(lo+(hi-lo)*k/5).slice(0,opt.short?8:10),L+PW*k/5,H-5)}
   if(!tip)return;
@@ -1730,7 +1742,8 @@ function drawPlot(cv,tip,panes,lo,hi,opt={}){
   cv.onpointerdown=e=>{if(!opt.onZoom)return;drag=xt(e);cv.setPointerCapture(e.pointerId)};
   cv.onpointermove=e=>{
     const x=xt(e);paint(drag,x);const tm=T(x),all=panes.flatMap(p=>p.series);
-    tip.style.display='block';tip.innerHTML=`<b>${clock(tm)}</b><br>`+all.map(s=>{const k=upperBound(s.d[0],tm)-1;return`<i style="display:inline-block;width:10px;height:3px;background:${s.col};margin-right:5px;vertical-align:middle"></i>${esc(s.name)}: ${k<0?'–':fmt(s.d[1][k])}`}).join('<br>');
+    let sl='';if(opt.strip){const sg=opt.strip.find(q=>tm>=q[0]&&tm<q[1]);if(sg)sl=`<span style="color:${['#8a8e94','#4fc87a','#8a8e94','#e05c6a'][sg[2]]};font-weight:600">${['No data','Checked, fine','Skipped (condition false)','Fail'][sg[2]]}</span><br>`}
+    tip.style.display='block';tip.innerHTML=`<b>${clock(tm)}</b><br>`+sl+all.map(s=>{const k=upperBound(s.d[0],tm)-1;return`<i style="display:inline-block;width:10px;height:3px;background:${s.col};margin-right:5px;vertical-align:middle"></i>${esc(s.name)}: ${k<0?'–':fmt(s.d[1][k])}`}).join('<br>');
     tip.style.left=Math.min(x+14,W-tip.offsetWidth-4)+'px';tip.style.top='10px';
   };
   cv.onpointerup=e=>{const x=xt(e),a=drag;drag=null;if(a!=null&&Math.abs(x-a)>6&&opt.onZoom)opt.onZoom(T(Math.min(a,x)),T(Math.max(a,x)))};
@@ -1786,7 +1799,7 @@ function renderStatus(){
   if(S)p.push(`${index.filter(r=>r.name).length.toLocaleString()} of ${index.length.toLocaleString()} channels named`);
   if(c)p.push(`Client ${esc(store.current)} · ${Object.keys(c.math).length} math · ${Object.keys(c.conditions).length} conditions · ${Object.keys(c.checks).length} checks`);
   p.push('<span class="sp"></span>');
-  if(lastResults){const n=s=>lastResults.filter(r=>r.status===s).length;p.push('Last run: '+[['FAIL','fail'],['NOT EVALUATED','not evaluated'],['INCOMPLETE','incomplete'],['PASS','pass'],['SKIPPED','skipped']].filter(([s])=>n(s)).map(([s,t])=>n(s)+' '+t).join(' · '))}
+  if(lastResults){const n=s=>lastResults.filter(r=>r.status===s).length,w=lastResults.filter(r=>r.dataWarn).length;p.push('Last run: '+[['FAIL','fail'],['NOT EVALUATED','not evaluated'],['PASS','pass'],['SKIPPED','skipped']].filter(([s])=>n(s)).map(([s,t])=>n(s)+' '+t).join(' · ')+(w?` · ${w} data warning${w===1?'':'s'}`:''))}
   p.push(team.on?`Session files stay on this computer · checks and names sync with ${esc(team.cfg.owner+'/'+team.cfg.repo)}`:'Nothing leaves this computer');
   $('#statusbar').innerHTML=p.map(x=>x.startsWith('<span class="sp"')?x:`<span>${x}</span>`).join('');
 }
@@ -2068,17 +2081,35 @@ const keWhen=()=>ke.mode==='builder'?toExpr(ke.bm):ke.expr.trim();
 const keDef=()=>({name:ke.name.trim()||ke.id.trim(),desc:ke.desc.trim(),delay:Math.max(0,parseFloat(ke.delay)||0),expr:keWhen()});
 const condNames=list=>list.map(w=>client().conditions[w]?.name||w).join(' AND ');
 function gateNode(list){if(!list||!list.length)return null;return expand(parseRule(list.map(qn).join(' AND ')))}
+/* where the data of a check is missing: which channels are only logged part of the session */
+function dataNote(names,r,gated){
+  const{start,end}=S.info,span=end-start,parts=[];
+  for(const n of names){try{const q=resolveName(n);if(q.kind!=='base')continue;const[t]=S.read(q.id);if(!t.length){parts.push(`${n} has no data`);continue}if(t[0]-start>0.02*span||end-t[t.length-1]>0.02*span)parts.push(`${n} is logged ${clock(t[0]).slice(0,8)} – ${clock(t[t.length-1]).slice(0,8)}`)}catch{}}
+  const ck=(r.segs||[]).filter(x=>x[2]===1||x[2]===3);
+  const where=ck.length?` Checked ${clock(ck[0][0]).slice(0,8)} – ${clock(ck[ck.length-1][1]).slice(0,8)}.`:'';
+  return`Data for ${(r.coverage*100).toFixed(1)}% of ${gated?'the time it had to be checked':'the session'}.${where}${parts.length?' '+parts.join('; ')+'.':''}`;
+}
+/* comparisons against a fixed value that this session's data can never meet (e.g. "X > 1" when X only reaches 1) */
+function neverHints(when,rng){
+  const out=[],bm=fromExpr(when);if(!bm)return out;
+  const walk=it=>{if(it.t==='grp')return it.items.forEach(walk);if(it.t!=='cmp'||it.rt!=='v'||!isNum(it.r))return;
+    if(!rng[it.l]){try{const q=seriesFor({name:it.l});let mn=Infinity,mx=-Infinity;for(const y of q.d[1])if(Number.isFinite(y)){if(y<mn)mn=y;if(y>mx)mx=y}rng[it.l]=mn<=mx?[mn,mx]:null}catch{rng[it.l]=null}}
+    if(!rng[it.l])return;const v=+it.r,[mn,mx]=rng[it.l],nv={'>':mx<=v,'>=':mx<v,'<':mn>=v,'<=':mn>v,'==':v<mn||v>mx||(mn===mx&&v!==mn),'!=':mn===mx&&mn===v}[it.op];
+    if(nv)out.push(`“${it.l} ${it.op} ${it.r}” is never true in this session: ${it.l} only goes from ${fmt(mn)} to ${fmt(mx)}.`)};
+  bm.items.forEach(walk);return out;
+}
 function runCheckDef(k,minCover=.95){
-  const r={...k,events:[],coverage:0,reason:'',skipped:0};const{start,end}=S.info;
+  const r={...k,events:[],coverage:0,reason:'',skipped:0,dataWarn:''};const{start,end}=S.info;
   try{
-    const n=expand(parseRule(k.when)),g=gateNode(k.while);
-    const{out,lab,miss}=loadSeries([...new Set([...baseChannels(n),...(g?baseChannels(g):[])])]);
+    const n=expand(parseRule(k.when)),g=gateNode(k.while),bs=[...new Set([...baseChannels(n),...(g?baseChannels(g):[])])];
+    const{out,lab,miss}=loadSeries(bs);
     if(Object.keys(miss).length){r.status='NOT EVALUATED';r.reason=Object.entries(miss).map(([a,b])=>`${a}: ${b}`).join('; ');return r}
-    const x=runRule(n,out,lab,start,end,k.min_duration_s||0,g);Object.assign(r,{events:x.events,coverage:x.coverage,skipped:x.skipped,need:x.need,gateTrue:x.gateTrue});
+    const x=runRule(n,out,lab,start,end,k.min_duration_s||0,g);Object.assign(r,{events:x.events,coverage:x.coverage,skipped:x.skipped,need:x.need,gateTrue:x.gateTrue,segs:x.segs});
     if(x.events.length)r.status='FAIL';
-    else if(g&&x.gateTrue===0&&x.coverage>=minCover){r.status='SKIPPED';r.reason=`${condNames(k.while)} was never true in this session, so there was nothing to check.`}
-    else if(x.coverage>=minCover)r.status='PASS';
-    else{r.status='INCOMPLETE';r.reason=g?`Only ${(x.coverage*100).toFixed(1)}% of the time it had to be checked had data.`:`Only ${(x.coverage*100).toFixed(1)}% of the session could be checked.`}
+    else if(g&&x.gateTrue===0){r.status='SKIPPED';r.reason=`${condNames(k.while)} was never true in this session, so there was nothing to check.`}
+    else r.status='PASS';
+    if(r.status!=='SKIPPED'&&x.coverage<minCover)r.dataWarn=dataNote(bs,r,!!g);
+    if(r.status==='PASS'&&!k.noHints){const h=neverHints(k.when,{});if(h.length)r.never=h.join(' ')}
   }catch(e){r.status='NOT EVALUATED';r.reason='Rule error: '+e.message}
   return r;
 }
@@ -2102,12 +2133,12 @@ function renderCkList(){
   if(!c){b.innerHTML='<p class="sm muted" style="padding:6px">Create a client first (⋯ menu, top right).</p>';$('#ckstat').hidden=true;$('#ckfoot').textContent='';return}
   const q=$('#ckfilt').value.trim().toLowerCase();
   if(ckMode==='checks'){
-    const all=Object.entries(c.checks),st=k=>ckRes.get(k)?.status,cnt=s=>all.filter(([k])=>st(k)===s).length;
-    const sb=$('#ckstat');sb.hidden=false;sb.innerHTML=[['all',`All ${all.length}`],['FAIL',`Fail ${cnt('FAIL')}`],['INCOMPLETE',`Incomplete ${cnt('INCOMPLETE')}`],['PASS',`Pass ${cnt('PASS')}`]].map(([k,t])=>`<button data-stat="${k}" aria-pressed="${ckStat===k}">${t}</button>`).join('');
+    const all=Object.entries(c.checks),st=k=>ckRes.get(k)?.status,cnt=s=>all.filter(([k])=>st(k)===s).length,warn=k=>!!ckRes.get(k)?.dataWarn,nw=all.filter(([k])=>warn(k)).length;
+    const sb=$('#ckstat');sb.hidden=false;sb.innerHTML=[['all',`All ${all.length}`],['FAIL',`Fail ${cnt('FAIL')}`],['PASS',`Pass ${cnt('PASS')}`],['DATA',`Data warning ${nw}`]].map(([k,t])=>`<button data-stat="${k}" aria-pressed="${ckStat===k}">${t}</button>`).join('');
     const o={FAIL:0,'NOT EVALUATED':1,INCOMPLETE:2,PASS:3,SKIPPED:4},sq={critical:0,warning:1,info:2};
-    const e=all.filter(([k,v])=>(ckStat==='all'||st(k)===ckStat)&&(!q||(k+' '+v.name+' '+v.when+' '+(v.while||[]).join(' ')).toLowerCase().includes(q))).sort((a,b)=>((o[st(a[0])]??5)-(o[st(b[0])]??5))||(sq[a[1].severity]-sq[b[1].severity])||a[0].localeCompare(b[0]));
-    b.innerHTML=e.map(([k,v])=>{const r=ckRes.get(k),s=r?.status,extra=[r?(s==='FAIL'?`${r.events.length} event${r.events.length===1?'':'s'}`:s==='INCOMPLETE'?`${(r.coverage*100).toFixed(1)}% checked`:''):'',(v.while||[]).length?'while '+condNames(v.while):''].filter(Boolean).join(' · ');
-      return`<div class="li${ckSel===k?' on':''}"><span class="badge b-${badgeCls(s)}">${statusLabel(s)}</span><button class="body" data-csel="${esc(k)}" style="border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer"><span><span class="nm" style="font-family:var(--code);font-size:12.5px">${esc(k)}</span> ${v.name&&v.name!==k?esc(v.name):''}</span><span class="mt"><span class="sev ${esc(v.severity)}">${esc(v.severity)}</span>${extra?' · '+esc(extra):''}</span></button><button class="tog" role="switch" aria-checked="${v.enabled!==false}" data-en="${esc(k)}" aria-label="${esc(k)} enabled"></button></div>`}).join('')||`<p class="sm muted" style="padding:6px">${all.length?'No check matches.':'No checks yet. Press New check.'}</p>`;
+    const e=all.filter(([k,v])=>(ckStat==='all'||(ckStat==='DATA'?warn(k):st(k)===ckStat))&&(!q||(k+' '+v.name+' '+v.when+' '+(v.while||[]).join(' ')).toLowerCase().includes(q))).sort((a,b)=>((o[st(a[0])]??5)-(o[st(b[0])]??5))||(sq[a[1].severity]-sq[b[1].severity])||a[0].localeCompare(b[0]));
+    b.innerHTML=e.map(([k,v])=>{const r=ckRes.get(k),s=r?.status,extra=[r&&s==='FAIL'?`${r.events.length} event${r.events.length===1?'':'s'}`:'',(v.while||[]).length?'while '+condNames(v.while):''].filter(Boolean).join(' · ');
+      return`<div class="li${ckSel===k?' on':''}"><span class="badge b-${badgeCls(s)}">${statusLabel(s)}</span><button class="body" data-csel="${esc(k)}" style="border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer"><span><span class="nm" style="font-family:var(--code);font-size:12.5px">${esc(k)}</span> ${v.name&&v.name!==k?esc(v.name):''}</span><span class="mt"><span class="sev ${esc(v.severity)}">${esc(v.severity)}</span>${extra?' · '+esc(extra):''}</span>${r&&r.never?`<span class="mt c-warn" style="font-weight:600">can never fail in this session</span>`:''}${r&&r.dataWarn?`<span class="mt c-warn">data for ${(r.coverage*100).toFixed(1)}% of ${(v.while||[]).length?'the checked time':'the session'}</span>`:''}</button><button class="tog" role="switch" aria-checked="${v.enabled!==false}" data-en="${esc(k)}" aria-label="${esc(k)} enabled"></button></div>`}).join('')||`<p class="sm muted" style="padding:6px">${all.length?'No check matches.':'No checks yet. Press New check.'}</p>`;
     $('#ckfoot').textContent=lastResults?`Status from the last run on ${S?S.info.identifier:'the session'}. Checks belong to client ${store.current}.`:`Press Run checks to see the status of every check. Checks belong to client ${store.current}.`;
   }else{
     $('#ckstat').hidden=true;
@@ -2169,18 +2200,19 @@ function ckPreview(){
   const head=`<div class="ch"><h3>Result</h3><span class="new">New</span><span class="sm muted">${S?`on ${esc(S.info.identifier)} · updates as you edit`:''}</span>`;
   if(!S){b.innerHTML=head+'</div><div class="cb sm muted">Open a session to see the result here as you edit.</div>';return}
   const d=ceDef();if(!d.when){b.innerHTML=head+'</div><div class="cb sm muted">Fill in when the check fails to see the result.</div>';return}
-  const r=runCheckDef({id:ce.id||'new',...d});
+  const r=runCheckDef({id:ce.id||'new',...d,noHints:true});
   if(r.status==='NOT EVALUATED'){b.innerHTML=head+`<span class="sp"></span><span class="badge b-NOTEVAL">Not evaluated</span></div><div class="cb sm c-bad">${esc(r.reason)}</div>`;return}
-  const wo=d.while.length?runCheckDef({...d,while:[]}).events.length:null,tot=r.events.reduce((s,e)=>s+e.duration,0);
+  const wo=d.while.length?runCheckDef({...d,while:[],noHints:true}).events.length:null,tot=r.events.reduce((s,e)=>s+e.duration,0);
   const names=plotNames(d.when,d.while),hl={};hlinesFrom(d.when,'#e05c6a',hl);for(const w of d.while){const k=client().conditions[w];if(k)hlinesFrom(k.expr,'#7fd6b9',hl)}
-  const panes=[];names.forEach((n,i)=>{try{const q=seriesFor({name:n});panes.push({series:[{name:n,d:q.d,col:PAL[[1,0,2,4][i]],unit:q.unit}],hl:hl[n]||[]})}catch{}});
+  const panes=[],rng={};names.forEach((n,i)=>{try{const q=seriesFor({name:n});panes.push({series:[{name:n,d:q.d,col:PAL[[1,0,2,4][i]],unit:q.unit}],hl:hl[n]||[]});let mn=Infinity,mx=-Infinity;for(const y of q.d[1])if(Number.isFinite(y)){if(y<mn)mn=y;if(y>mx)mx=y}if(mn<=mx)rng[n]=[mn,mx]}catch{}});
+  const never=neverHints(d.when,rng);
   let shades=[];if(d.while.length){try{const g=gateNode(d.while),{out,lab}=loadSeries(baseChannels(g)),tp=truePeriods(g,out,lab,S.info.start,S.info.end);let a=S.info.start;for(const[p,q]of tp.periods){if(p>a)shades.push([a,p]);a=q}if(a<S.info.end)shades.push([a,S.info.end])}catch{}}
-  b.innerHTML=head+`<span class="sp"></span><span class="badge b-${badgeCls(r.status)}">${statusLabel(r.status)}</span><span class="kpis">${r.status==='FAIL'?`<b>${r.events.length} event${r.events.length===1?'':'s'}</b> · ${secs(tot)} in total · `:''}checked ${(r.coverage*100).toFixed(1)}% of ${d.while.length?'the time it had to be checked':'the session'}</span></div>
-  <div class="cb" style="display:flex;flex-direction:column;gap:8px">${d.while.length?`<div class="sm muted">${secs(r.skipped)} skipped (${esc(condNames(d.while))} false) · ${wo} event${wo===1?'':'s'} without “Only check while”</div>`:''}${r.reason?`<div class="sm ${r.status==='INCOMPLETE'?'c-warn':'muted'}">${esc(r.reason)}</div>`:''}
-  ${legend([...panes.map(p=>({name:p.series[0].name,col:p.series[0].col,mono:true,unit:p.series[0].unit})),{name:'Fail',col:'rgba(224,92,106,.6)',box:true},...(d.while.length?[{name:'Skipped',col:'rgba(138,142,148,.3)',box:true}]:[])])}
+  b.innerHTML=head+`<span class="sp"></span><span class="badge b-${badgeCls(r.status)}">${statusLabel(r.status)}</span><span class="kpis">${r.status==='FAIL'?`<b>${r.events.length} event${r.events.length===1?'':'s'}</b> · ${secs(tot)} in total · `:''}<span class="${r.dataWarn?'c-warn':''}">data for ${(r.coverage*100).toFixed(1)}% of ${d.while.length?'the time it had to be checked':'the session'}</span></span></div>
+  <div class="cb" style="display:flex;flex-direction:column;gap:8px">${d.while.length?`<div class="sm muted">${secs(r.skipped)} skipped (${esc(condNames(d.while))} false) · ${wo} event${wo===1?'':'s'} without “Only check while”</div>`:''}${never.map(x=>`<div class="sm c-warn" style="font-weight:600">${esc(x)}</div>`).join('')}${r.dataWarn?`<div class="sm c-warn">${esc(r.dataWarn)}</div>`:''}${r.reason?`<div class="sm muted">${esc(r.reason)}</div>`:''}
+  ${legend([...panes.map(p=>({name:p.series[0].name,col:p.series[0].col,mono:true,unit:p.series[0].unit})),{name:'Checked',col:'#2f8a57',box:true},{name:'Fail',col:'#e05c6a',box:true},{name:'No data',col:'#3a3d42',box:true},...(d.while.length?[{name:'Skipped',col:'rgba(138,142,148,.45)',box:true}]:[])])}
   <div class="plot"><canvas id="ccv" role="img" aria-label="Channels of this check with its fail events"></canvas><div class="tip" id="ctip"></div></div>
   ${r.events.length?`<div style="overflow-x:auto"><table class="simple"><tr><th>#</th><th>Start</th><th class="n">Duration</th>${Object.keys(r.events[0].channels).filter(k=>!isCond(k)).map(k=>`<th class="n">${esc(k)}</th>`).join('')}<th></th></tr>${r.events.slice(0,50).map((e,j)=>`<tr><td class="muted">${j+1}</td><td class="mono">${clock(e.start)}</td><td class="n">${secs(e.duration)}</td>${Object.entries(e.channels).filter(([k])=>!isCond(k)).map(([k,v])=>`<td class="n">${fmt(v.min)}${v.max!==v.min?' … '+fmt(v.max):''}</td>`).join('')}<td style="text-align:right"><button class="btn xs" data-cev="${j}">Open in Compare</button></td></tr>`).join('')}</table>${r.events.length>50?`<p class="sm muted">${r.events.length-50} more in the report CSV.</p>`:''}</div>`:''}</div>`;
-  ckPrevRes=r;drawPlot($('#ccv'),$('#ctip'),panes,S.info.start,S.info.end,{ph:panes.length>2?100:130,bands:r.events.map(e=>[e.start,e.stop]),shades});
+  ckPrevRes=r;drawPlot($('#ccv'),$('#ctip'),panes,S.info.start,S.info.end,{ph:panes.length>2?100:130,bands:r.events.map(e=>[e.start,e.stop]),shades,strip:r.segs});
 }
 let ckPrevRes=null;
 async function saveCheck(){
@@ -2282,16 +2314,16 @@ function renderReport(){
   if(!lastResults){b.innerHTML=`<div class="empty">${S?'Press Run checks (top right) to check this session.':'Open a session, then press Run checks.'}</div>`;return}
   const n=s=>lastResults.filter(r=>r.status===s).length;
   b.innerHTML=`<div class="fhead" style="align-items:center"><div><h2 style="margin:0;font-size:18px">Report</h2><div class="sm muted">${esc(S?S.info.identifier:'')} · client ${esc(store.current)} · ${lastResults.length} check${lastResults.length===1?'':'s'} run</div></div><div class="acts2"><button class="btn" id="csv">${IC.dl}Export events CSV</button></div></div>
-  <div class="tiles"><div><b class="c-bad">${n('FAIL')}</b><span>Fail</span></div><div><b style="color:#c7b6ff">${n('NOT EVALUATED')}</b><span>Not evaluated</span></div><div><b class="c-warn">${n('INCOMPLETE')}</b><span>Incomplete</span></div><div><b class="c-ok">${n('PASS')}</b><span>Pass</span></div>${n('SKIPPED')?`<div><b class="muted">${n('SKIPPED')}</b><span>Skipped</span></div>`:''}</div>
-  <div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Result</th><th>Check</th><th>Fails when</th><th class="n">Checked</th><th class="n">Events</th></tr></thead><tbody>
-  ${lastResults.map((r,i)=>`<tr><td><span class="badge b-${badgeCls(r.status)}">${statusLabel(r.status)}</span></td><td><div class="nm"><span style="font-family:var(--code);font-size:12.5px">${esc(r.id)}</span> <span class="sev ${esc(r.severity)}">${esc(r.severity)}</span></div>${r.name&&r.name!==r.id?`<div class="ds">${esc(r.name)}</div>`:''}${r.note&&r.status==='FAIL'?`<div class="sm" style="color:var(--warn);margin-top:3px">${esc(r.note)}</div>`:''}</td><td><div class="mono" style="font-size:12px">${esc(r.when)}</div>${(r.while||[]).length?`<div class="sm" style="color:var(--cond)">while ${esc(condNames(r.while))}</div>`:''}${r.reason?`<div class="sm muted">${esc(r.reason)}</div>`:''}</td><td class="n">${r.status==='NOT EVALUATED'?'–':(r.coverage*100).toFixed(1)+'%'}</td><td class="n">${r.events.length}</td></tr>
+  <div class="tiles"><div><b class="c-bad">${n('FAIL')}</b><span>Fail</span></div><div><b class="c-ok">${n('PASS')}</b><span>Pass</span></div><div><b style="color:#c7b6ff">${n('NOT EVALUATED')}</b><span>Not evaluated</span></div>${n('SKIPPED')?`<div><b class="muted">${n('SKIPPED')}</b><span>Skipped</span></div>`:''}<div><b class="c-warn">${lastResults.filter(r=>r.dataWarn).length}</b><span>Data warning</span></div></div>
+  <div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Result</th><th>Check</th><th>Fails when</th><th class="n">Data</th><th class="n">Events</th></tr></thead><tbody>
+  ${lastResults.map((r,i)=>`<tr><td><span class="badge b-${badgeCls(r.status)}">${statusLabel(r.status)}</span></td><td><div class="nm"><span style="font-family:var(--code);font-size:12.5px">${esc(r.id)}</span> <span class="sev ${esc(r.severity)}">${esc(r.severity)}</span></div>${r.name&&r.name!==r.id?`<div class="ds">${esc(r.name)}</div>`:''}${r.note&&r.status==='FAIL'?`<div class="sm" style="color:var(--warn);margin-top:3px">${esc(r.note)}</div>`:''}</td><td><div class="mono" style="font-size:12px">${esc(r.when)}</div>${(r.while||[]).length?`<div class="sm" style="color:var(--cond)">while ${esc(condNames(r.while))}</div>`:''}${r.never?`<div class="sm c-warn" style="font-weight:600">${esc(r.never)}</div>`:''}${r.dataWarn?`<div class="sm c-warn">${esc(r.dataWarn)}</div>`:''}${r.reason?`<div class="sm muted">${esc(r.reason)}</div>`:''}</td><td class="n${r.dataWarn?' c-warn':''}">${r.status==='NOT EVALUATED'||r.status==='SKIPPED'?'–':(r.coverage*100).toFixed(1)+'%'}</td><td class="n">${r.events.length}</td></tr>
   ${r.events.slice(0,50).map((e,j)=>`<tr class="ev"><td></td><td><a href="#" class="lnk" data-r="${i}" data-e="${j}">${clock(e.start)}</a> <span class="muted sm">${secs(e.duration)}</span></td><td colspan="3" class="sm text2">${evText(e)}</td></tr>`).join('')}
   ${r.events.length>50?`<tr class="ev"><td></td><td colspan="4" class="sm muted">${r.events.length-50} more in the CSV</td></tr>`:''}`).join('')}</tbody></table></div>`;
 }
 function csv(){
-  const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,L=['check,name,severity,result,checked_pct,while,note,start,stop,duration_s,channel,min,max'];
+  const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,L=['check,name,severity,result,data_pct,data_warning,while,note,start,stop,duration_s,channel,min,max'];
   for(const r of lastResults){
-    const base=[r.id,r.name,r.severity,r.status,(r.coverage*100).toFixed(2),(r.while||[]).join(' AND '),r.note||''];
+    const base=[r.id,r.name,r.severity,r.status,(r.coverage*100).toFixed(2),r.dataWarn||'',(r.while||[]).join(' AND '),r.note||''];
     if(!r.events.length)L.push([...base,'','','','','',''].map(q).join(','));
     for(const e of r.events)for(const[k,v]of Object.entries(e.channels))if(!isCond(k))L.push([...base,clock(e.start),clock(e.stop),e.duration,k,v.min,v.max].map(q).join(','));
   }
