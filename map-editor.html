@@ -10,10 +10,10 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#111210;--surf:#181816;--surf2:#1d1c1a;--surf3:#252420;
-  --border:#2e2c29;--div:#1e1d1b;
-  --text:#d4d2cf;--muted:#7a7874;--faint:#444240;
-  --pri:#4f98a3;--pri-h:#3a8290;--pri-bg:rgba(79,152,163,.15);
+  --bg:#111213;--surf:#17181a;--surf2:#1c1d20;--surf3:#24262a;
+  --border:#3a3d42;--div:#2d3034;
+  --text:#d6d8db;--muted:#7c8086;--faint:#5e6268;
+  --pri:#4f98a3;--pri-h:#3a8290;--pri-bg:#182a2d;
   --orange:#fdab43;
   --r:6px;--cell-w:52px;--cell-h:24px;--axis-w:64px;
 }
@@ -122,10 +122,59 @@ th.ax-pick .ai{color:var(--pri)}
 .diff-legend{display:flex;align-items:center;gap:4px;}
 .diff-swatch{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
 
+/* ── SM link toolbar (read / write System Monitor) ── */
+#smbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 10px;border-bottom:1px solid var(--div);background:var(--surf2);flex-shrink:0;min-height:40px}
+#smbar.collapsed{min-height:0;padding:2px 10px}
+#smbar.collapsed .smbody{display:none}
+#smToggle{height:22px;padding:0 7px;font-size:11px;color:var(--muted)}
+#smbar.collapsed #smToggle{height:18px;font-size:10px}
+.smbody{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.smdot{width:8px;height:8px;border-radius:50%;background:#a13544;flex-shrink:0}
+.smdot.on{background:#4fc87a}
+.smdot.busy{background:var(--orange)}
+#smStat{max-width:420px;overflow:hidden;text-overflow:ellipsis}
+#smName{width:320px}
+select.smsel{font:inherit;background:var(--surf2);border:1px solid var(--border);border-radius:var(--r);color:var(--text);padding:0 5px;height:28px}
+.chip.warn{color:#e8a93a;border-color:#6b5226}
+.smdlg-row{font-size:12px;line-height:1.55;color:var(--muted);margin-bottom:6px}
+.smdlg-row b{color:var(--text);font-weight:600}
+.smdlg-warn{font-size:12px;line-height:1.5;background:rgba(232,169,58,.08);border:1px solid #6b5226;color:#e8c27a;border-radius:6px;padding:8px 10px;margin:8px 0}
+#smDrop{display:none;position:fixed;z-index:160;background:var(--surf);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 6px 24px rgba(0,0,0,.55);max-height:320px;overflow:auto;padding:3px 0;font-size:12px}
+#smDrop.on{display:block}
+.smopt{display:flex;justify-content:space-between;gap:16px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.smopt:hover{background:var(--surf3)}
+.smopt.hl{background:var(--pri-bg);color:var(--pri)}
+.smopt .k{color:var(--muted);font-size:11px}
+.smmore{padding:4px 10px;color:var(--muted);font-size:11px}
+.smdlg-warn ul{margin:4px 0 0 16px;max-height:140px;overflow:auto}
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="smbar" class="collapsed">
+    <button id="smToggle" title="Hide / show the System Monitor toolbar">▸ SM</button>
+    <span class="smdot" id="smDot"></span>
+    <span class="lbl" id="smStat">System Monitor: not connected</span>
+    <div class="smbody">
+      <div class="sep"></div>
+      <div class="tg">
+        <span class="lbl">Name</span>
+        <input id="smName" type="text" placeholder="map or curve name — searches APP1–APP5" spellcheck="false" autocomplete="off">
+        <select id="smApp" class="smsel" style="display:none" title="This name exists in more than one app"></select>
+        <span class="chip" id="smInfo" style="display:none"></span>
+      </div>
+      <div class="sep"></div>
+      <div class="tg">
+        <button class="pri" id="smRead" title="Read the map from System Monitor into the table (Enter in the name box)">Read from SM</button>
+        <button id="smWrite" title="Write the table to System Monitor">Write to SM</button>
+      </div>
+      <div class="sep"></div>
+      <div class="tg">
+        <span class="chip" id="smLive" style="display:none"></span>
+        <button id="smReconnect" title="Reconnect to System Monitor and rebuild the name list">Reconnect</button>
+      </div>
+    </div>
+  </div>
   <header id="topbar">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 17 10 7l4 7 6-10"/><path d="M4 20h16"/></svg></div>
@@ -140,7 +189,7 @@ th.ax-pick .ai{color:var(--pri)}
     <div class="sep"></div>
     <div class="tg">
       <span class="lbl">Val</span>
-      <input id="setVal" type="number" step="any" value="0"/>
+      <input autocomplete="off" id="setVal" type="number" step="any" value="0"/>
       <button id="btnSet">Set</button>
       <button id="btnAdd">Offset</button>
       <button id="btnMult">Factor</button>
@@ -154,12 +203,12 @@ th.ax-pick .ai{color:var(--pri)}
     <div class="sep"></div>
     <div class="tg">
       <span class="lbl">Heatmap</span>
-      <input type="checkbox" id="heatCk">
+      <input autocomplete="off" type="checkbox" id="heatCk" checked>
     </div>
     <div class="sep"></div>
     <div class="tg">
       <span class="lbl">Dec</span>
-      <input id="decInp" type="number" min="0" max="6" value="3" style="width:44px">
+      <input autocomplete="off" id="decInp" type="number" min="0" max="6" value="3" style="width:44px">
     </div>
     <div class="sep"></div>
     <div class="tg">
@@ -183,7 +232,7 @@ th.ax-pick .ai{color:var(--pri)}
     </div>
     <div class="sep"></div>
     <div class="tg">
-      <input type="checkbox" id="show3dCk" checked>
+      <input autocomplete="off" type="checkbox" id="show3dCk" checked>
       <span class="lbl">3D view</span>
     </div>
   </header>
@@ -204,7 +253,6 @@ th.ax-pick .ai{color:var(--pri)}
       <div id="ph">
         <span>3D Surface</span>
         <div style="display:flex;gap:6px;align-items:center">
-          <span class="lbl">Contours</span><input type="checkbox" id="contCk" checked>
           <button id="btnResetCam" style="height:22px;padding:0 7px;font-size:10px">Reset</button>
         </div>
       </div>
@@ -220,14 +268,14 @@ th.ax-pick .ai{color:var(--pri)}
     <div class="sep" style="width:1px;height:14px;background:var(--border);flex-shrink:0;"></div>
     <span class="lbl">Show delta as:</span>
     <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-      <input type="radio" name="diffMode" id="diffModeVal" value="val" checked style="accent-color:var(--pri);cursor:pointer;"> Value
+      <input autocomplete="off" type="radio" name="diffMode" id="diffModeVal" value="val" checked style="accent-color:var(--pri);cursor:pointer;"> Value
     </label>
     <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-      <input type="radio" name="diffMode" id="diffModePct" value="pct" style="accent-color:var(--pri);cursor:pointer;"> %
+      <input autocomplete="off" type="radio" name="diffMode" id="diffModePct" value="pct" style="accent-color:var(--pri);cursor:pointer;"> %
     </label>
     <div class="sep" style="width:1px;height:14px;background:var(--border);flex-shrink:0;"></div>
     <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-      <input type="checkbox" id="diff3dCk" checked style="accent-color:var(--pri);cursor:pointer;"> 3D delta view
+      <input autocomplete="off" type="checkbox" id="diff3dCk" checked style="accent-color:var(--pri);cursor:pointer;"> 3D delta view
     </label>
     <button id="btnDiffClose" style="margin-left:auto;">Exit Compare</button>
   </div>
@@ -242,16 +290,16 @@ th.ax-pick .ai{color:var(--pri)}
 <!-- Quick-op bar -->
 <div id="qop">
   <span id="qop-badge">+</span>
-  <input id="qop-inp" type="number" step="any" placeholder="value…">
+  <input autocomplete="off" id="qop-inp" type="number" step="any" placeholder="value…">
   <span id="qop-hint">Enter / Esc</span>
 </div>
 
 <div id="mo">
   <div id="mb">
     <h3>Axis labels</h3>
-    <div class="mr"><label>X axis</label><input id="alx" type="text" value="Engine Speed (rpm)"></div>
-    <div class="mr"><label>Y axis</label><input id="aly" type="text" value="Load (%)"></div>
-    <div class="mr"><label>Z value</label><input id="alz" type="text" value="Target Value"></div>
+    <div class="mr"><label>X axis</label><input autocomplete="off" id="alx" type="text" value="Engine Speed (rpm)"></div>
+    <div class="mr"><label>Y axis</label><input autocomplete="off" id="aly" type="text" value="Load (%)"></div>
+    <div class="mr"><label>Z value</label><input autocomplete="off" id="alz" type="text" value="Target Value"></div>
     <div class="ma"><button id="alCancel">Cancel</button><button class="pri" id="alOk">Apply</button></div>
   </div>
 </div>
@@ -263,7 +311,7 @@ th.ax-pick .ai{color:var(--pri)}
       <span style="font-weight:700;font-size:16px">HMSG Map Editor</span>
     </div>
     <div style="font-size:12px;line-height:1.85;color:var(--muted)">
-      <div style="color:var(--text);font-weight:700;font-size:14px;margin-bottom:4px">Version 1.3</div>
+      <div style="color:var(--text);font-weight:700;font-size:14px;margin-bottom:4px">Version 1.4SM</div>
       <div style="margin-bottom:14px">Developed by<br>
         <span style="color:var(--text);font-weight:600;font-size:13px">Christos Hadjigeorgiou</span><br>
         Power Unit Event Support Engineer
@@ -277,6 +325,7 @@ th.ax-pick .ai{color:var(--pri)}
 
 <script>
 'use strict';
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();}); // start clean, never from the back/forward cache
 const S={xA:[],yA:[],z:[],sel:new Set(),focR:-1,focC:-1,ancR:-1,ancC:-1,cam:null,ax:null,lbl:{x:'Engine Speed (rpm)',y:'Load (%)',z:'Target Value'}};
 let ORIG=null; // original snapshot {xA,yA,z,lbl}
 const UNDO_STACK=[];
@@ -1058,7 +1107,6 @@ id('btnCopySel').addEventListener('click',()=>doCopy(false));
 
 id('heatCk').addEventListener('change',refreshHighlight);
 id('decInp').addEventListener('input',renderAll);
-id('contCk').addEventListener('change',renderPlot);
 
 function renderPlot(){
   const panel=id('right');
@@ -1086,7 +1134,6 @@ function renderPlot(){
     x:S.z.flatMap(row=>row.map((_,c)=>S.xA[c])),y:S.z.flatMap((row,r)=>row.map(()=>S.yA[r])),z:plotZ.flat(),
     line:{color:'#4f98a3',width:5},marker:{size:3,color:'#4f98a3'},hovertemplate:plotHover}:{type:'surface',x:S.xA,y:S.yA,z:plotZ,colorscale:useCS,showscale:true,
     hovertemplate:plotHover,
-    contours:{z:{show:id('contCk').checked,usecolormap:true,project:{z:true}}},
     colorbar:{thickness:10,len:0.65,title:{text:plotTitle,side:'right'},tickfont:{size:10}}}];
   if(sel.length){
     const selZ=sel.map(([r,c])=>{
@@ -1107,11 +1154,11 @@ function renderPlot(){
   Plotly.react('plot3d',traces,{
     margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
     scene:{bgcolor:'transparent',camera:S.cam||{eye:{x:1.6,y:1.5,z:0.9}},
-      xaxis:{title:{text:S.lbl.x,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(28,27,25,.7)'},
-      yaxis:{title:{text:S.lbl.y,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(24,23,21,.7)'},
-      zaxis:{title:{text:S.lbl.z,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(20,19,17,.7)'},
+      xaxis:{title:{text:S.lbl.x,font:{size:10}},color:'#7c8086',gridcolor:'#3a3d42',showbackground:true,backgroundcolor:'rgba(28,29,32,.7)'},
+      yaxis:{title:{text:S.lbl.y,font:{size:10}},color:'#7c8086',gridcolor:'#3a3d42',showbackground:true,backgroundcolor:'rgba(23,24,26,.7)'},
+      zaxis:{title:{text:S.lbl.z,font:{size:10}},color:'#7c8086',gridcolor:'#3a3d42',showbackground:true,backgroundcolor:'rgba(17,18,19,.7)'},
       aspectratio:{x:1.2,y:1,z:0.65}},
-    showlegend:false,font:{family:'Inter,sans-serif',color:'#7a7874'}
+    showlegend:false,font:{family:'Inter,sans-serif',color:'#7c8086'}
   },{responsive:true,displaylogo:false,displayModeBar:false});
   setTimeout(()=>{try{id('plot3d').on('plotly_relayout',ev=>{if(ev['scene.camera'])S.cam=ev['scene.camera'];});}catch{}},800);
 }
@@ -1383,6 +1430,261 @@ function startRowResize(ev,r){
   document.addEventListener('mouseup',onUp);
 }
 
+
+// Map handed over by another HMSG tool on this site (e.g. WG Pre-Control Optimised): read once, then removed
+(function(){
+  try{
+    const v=JSON.parse(localStorage.getItem('hmsg.mapeditor.import')||'null');
+    if(!v||!v.text||Date.now()-(v.t||0)>5*60*1000)return;
+    localStorage.removeItem('hmsg.mapeditor.import');
+    if(v.lbl)Object.assign(S.lbl,v.lbl);
+    if(v.dec!==undefined&&id('decInp'))id('decInp').value=v.dec;
+    if(parsePaste(v.text,true))msg(`Loaded ${v.name||'map'} from ${v.from||'another tool'}.`);
+  }catch(e){console.warn('map import',e)}
+})();
+</script>
+<script>
+// ── SM link: read / write maps in McLaren System Monitor through the local HMSG SM Link helper ──
+(function(){
+  const BASE=location.protocol.startsWith('http')?'':'http://127.0.0.1:8765';
+  const KIND={'2AXIS':'3D map','1AXIS':'2D curve','AXIS':'axis','SCALAR':'scalar'};
+  let IDX=[],BYNAME=new Map(),IDXVER=-1,CONN=false,BUSY=false,LAST=null;
+  const bar=id('smbar'),nameInp=id('smName'),appSel=id('smApp'),info=id('smInfo');
+
+  async function api(path,body){
+    const opt=body?{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}:{};
+    const r=await fetch(BASE+path,opt);
+    return r.json();
+  }
+  function setBusy(b,t){
+    BUSY=b;['smRead','smWrite','smReconnect'].forEach(x=>id(x).disabled=b);
+    id('smDot').className='smdot'+(b?' busy':CONN?' on':'');
+    if(b&&t)id('smStat').textContent=t;
+  }
+  function showStatus(s){
+    CONN=!!(s&&s.connected);
+    id('smDot').className='smdot'+(BUSY?' busy':CONN?' on':'');
+    const st=id('smStat'),live=id('smLive');
+    if(!s){st.textContent='SM helper not running — start HMSG_SM_Link.bat';st.title='';live.style.display='none';return;}
+    if(!CONN){st.textContent='System Monitor: '+(s.error||'not connected');st.title=s.error||'';live.style.display='none';return;}
+    const prj=(s.project||'').split(/[\\/]/).pop();
+    st.textContent=`SM connected · ${prj} · ${(s.apps||[]).map(a=>a.name).join(' ')}`;
+    st.title=s.project||'';
+    if(s.online===null||s.online===undefined){live.style.display='none';}
+    else{
+      live.style.display='';
+      live.className='chip'+(s.live?' warn':'');
+      live.innerHTML=s.live?'<b>LIVE</b> updates on':(s.online?'Online':'Offline');
+      live.title=s.live?'Live updates are on: writes may go straight to the ECU':'';
+    }
+  }
+  async function refresh(){
+    if(BUSY)return;
+    try{
+      const s=await api('/api/status');showStatus(s);
+      if(s.connected&&s.indexVer!==IDXVER)await loadIndex();
+    }catch{showStatus(null);}
+  }
+  async function loadIndex(){
+    const d=await api('/api/index');if(!d.ok)return;
+    IDX=d.items;IDXVER=d.ver;BYNAME=new Map();
+    IDX.forEach(e=>{const key=e[0].toLowerCase();if(!BYNAME.has(key))BYNAME.set(key,[]);BYNAME.get(key).push(e);});
+    LIST=IDX.filter(e=>e[3]==='2AXIS'||e[3]==='1AXIS').map(e=>({e,n:e[0].toLowerCase()})).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:0);
+    if(drop.classList.contains('on'))openDrop();
+    updateInfo();
+  }
+  function hits(){return BYNAME.get(nameInp.value.trim().toLowerCase())||[];}
+  function updateInfo(){
+    const h=hits();
+    if(!h.length){info.style.display='none';appSel.style.display='none';return;}
+    if(h.length>1){
+      const prev=appSel.value;
+      appSel.innerHTML=h.map(e=>`<option value="${e[2]}">${esc(e[1])}</option>`).join('');
+      if(h.some(e=>String(e[2])===prev))appSel.value=prev;
+      appSel.style.display='';
+    } else appSel.style.display='none';
+    const e=h.length>1?h.find(x=>String(x[2])===appSel.value)||h[0]:h[0];
+    info.style.display='';info.innerHTML=`${esc(e[1])} · <b>${KIND[e[3]]}</b>`;
+  }
+  function target(){
+    const name=nameInp.value.trim();
+    if(!name){msg('Type a map or curve name in the SM toolbar first.');nameInp.focus();return null;}
+    const h=hits();
+    if(!h.length){msg(CONN?`'${name}' is not in any app of the open SM project.`:'Not connected to System Monitor.');return null;}
+    const e=h.length>1?h.find(x=>String(x[2])===appSel.value)||h[0]:h[0];
+    if(e[3]!=='2AXIS'&&e[3]!=='1AXIS'){msg(`'${e[0]}' is ${e[3]==='AXIS'?'an axis':'a scalar'} in SM — only 3D maps and 2D curves go into the table.`);return null;}
+    return{name:e[0],app:e[1],appId:e[2],kind:e[3]};
+  }
+
+  function dialog(title,html,okText,onOk){
+    const old=document.getElementById('idlg');if(old)old.remove();
+    const dlg=document.createElement('div');dlg.id='idlg';
+    dlg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:grid;place-items:center';
+    dlg.innerHTML=`<div style="background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:20px;width:420px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,.5)">
+      <div style="font-weight:700;font-size:13px;margin-bottom:10px">${title}</div>${html}
+      <div style="display:flex;gap:7px;justify-content:flex-end;margin-top:14px">
+        <button id="idlg-no">Cancel</button><button id="idlg-yes" class="pri">${okText}</button>
+      </div></div>`;
+    document.body.appendChild(dlg);
+    const close=()=>{dlg.remove();if(S.xA.length)focusCell(S.focR,S.focC);};
+    id('idlg-no').addEventListener('click',close);
+    id('idlg-yes').addEventListener('click',()=>{dlg.remove();onOk();});
+    dlg.addEventListener('click',e=>{if(e.target===dlg)close();});
+    dlg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
+    id('idlg-yes').focus();
+  }
+
+  async function smRead(){
+    if(BUSY||document.getElementById('idlg'))return;
+    const t=target();if(!t)return;
+    if(S.xA.length&&UNDO_STACK.length){
+      dialog('Replace the table?',`<div class="smdlg-row">The table has edits. Reading <b>${esc(t.name)}</b> from SM replaces the whole map and becomes the new original for Reset and Compare. This can't be undone.</div>`,'Read from SM',()=>doRead(t));
+      return;
+    }
+    doRead(t);
+  }
+  async function doRead(t){
+    setBusy(true,`Reading ${t.name} from SM…`);
+    try{
+      const r=await api(`/api/read?name=${encodeURIComponent(t.name)}&app=${t.appId}`);
+      if(!r.ok){msg('SM read failed — '+r.error);return;}
+      if(_compareActive)exitCompare();
+      UNDO_STACK.length=0;
+      if(r.kind==='1AXIS')loadMap({xA:r.x.slice(),yA:[0],z:[r.v.slice()],d2:'h'},true);
+      else loadMap({xA:r.x.slice(),yA:r.y.slice(),z:r.z.map(row=>row.slice())},true);
+      LAST={name:r.name,appId:r.appId};
+      msg(r.kind==='1AXIS'?`Read ${r.name} from SM (${r.app}) — 2D curve, ${r.x.length} points.`:`Read ${r.name} from SM (${r.app}) — ${r.y.length}×${r.x.length} map.`);
+    }catch{msg('SM read failed — the SM helper is not responding.');}
+    finally{setBusy(false);refresh();}
+  }
+
+  function payload(t){
+    const fl=flat2D();
+    const bad=a=>a.some(v=>!Number.isFinite(v));
+    let p;
+    if(t.kind==='1AXIS'){
+      if(!fl){msg(`${t.name} is a 2D curve in SM, but the table holds a ${S.yA.length}×${S.xA.length} map.`);return null;}
+      p={name:t.name,appId:t.appId,x:(fl==='h'?S.xA:S.yA).slice(),v:fl==='h'?S.z[0].slice():S.z.map(r=>r[0])};
+      if(bad(p.x)||bad(p.v)){msg('Write blocked — the table has empty or non-numeric values.');return null;}
+    } else {
+      if(fl){msg(`${t.name} is a 3D map in SM, but the table holds a 2D curve.`);return null;}
+      p={name:t.name,appId:t.appId,x:S.xA.slice(),y:S.yA.slice(),z:S.z.map(r=>r.slice())};
+      if(bad(p.x)||bad(p.y)||bad(p.z.flat())){msg('Write blocked — the table has empty or non-numeric values.');return null;}
+    }
+    return p;
+  }
+  async function smWrite(){
+    if(BUSY||document.getElementById('idlg'))return;
+    if(!S.xA.length){msg('Nothing to write — read or paste a map first.');return;}
+    const t=target();if(!t)return;
+    const p=payload(t);if(!p)return;
+    setBusy(true,`Checking ${t.name} against SM…`);
+    let d;
+    try{d=await api('/api/write',Object.assign({dryRun:true},p));}
+    catch{msg('SM write failed — the SM helper is not responding.');setBusy(false);refresh();return;}
+    setBusy(false);refresh();
+    if(!d.ok){msg('SM write refused — '+d.error);return;}
+    const axCh=d.axes.filter(a=>a.changed>0);
+    if(!d.cellsChanged&&!axCh.length){msg(`${d.name}: the table already matches SM — nothing written.`);return;}
+    let html=`<div class="smdlg-row"><b>${esc(d.name)}</b> · ${esc(d.app)} · ${KIND[d.kind]}</div>`;
+    html+=`<div class="smdlg-row">Values: <b>${d.cellsChanged}</b> of ${d.cellsTotal} differ from SM</div>`;
+    d.axes.forEach(a=>{
+      html+=`<div class="smdlg-row">${a.dir} axis <b>${esc(a.name)}</b>: ${a.changed?`<b style="color:#e8a93a">${a.changed} of ${a.points} points change</b>`:'unchanged'}</div>`;
+      if(a.changed&&a.users&&a.users.length){
+        const list=a.users.slice(0,30).map(u=>`<li>${esc(u)}</li>`).join('')+(a.users.length>30?`<li>… ${a.users.length-30} more</li>`:'');
+        html+=`<div class="smdlg-warn">⚠ Axis <b>${esc(a.name)}</b> is also used by ${a.users.length} other map${a.users.length>1?'s':''}/curve${a.users.length>1?'s':''} — they change too:<ul>${list}</ul></div>`;
+      }
+    });
+    if(d.live)html+=`<div class="smdlg-warn">⚠ Live updates are ON — this write may go straight to the ECU.</div>`;
+    dialog('Write to System Monitor',html,'Write to SM',()=>doWrite(p));
+  }
+  async function doWrite(p){
+    setBusy(true,`Writing ${p.name} to SM…`);
+    try{
+      const r=await api('/api/write',Object.assign({dryRun:false},p));
+      if(!r.ok){msg('SM write failed — '+r.error);return;}
+      const ax=r.axes.filter(a=>a.changed>0).map(a=>a.dir+' axis').join(' + ');
+      if(r.verifyMismatches)msg(`Wrote ${r.name} to SM (${r.app}) but ${r.verifyMismatches} value(s) read back different — check SM.`);
+      else msg(`Wrote ${r.name} to SM (${r.app}) — ${r.cellsChanged} value${r.cellsChanged===1?'':'s'}${ax?' + '+ax:''} changed, read-back verified.`);
+    }catch{msg('SM write failed — the SM helper is not responding.');}
+    finally{setBusy(false);refresh();}
+  }
+
+  async function smReconnect(){
+    if(BUSY)return;
+    setBusy(true,'Reconnecting to System Monitor…');
+    try{const s=await api('/api/reconnect');IDXVER=-1;BUSY=false;showStatus(s);if(s.connected)await loadIndex();}
+    catch{showStatus(null);}
+    finally{setBusy(false);}
+  }
+
+  id('smRead').addEventListener('click',smRead);
+  id('smWrite').addEventListener('click',smWrite);
+  id('smReconnect').addEventListener('click',smReconnect);
+  // Name dropdown: filters the SM maps/curves as you type (every word typed must appear in the name)
+  const drop=document.createElement('div');drop.id='smDrop';document.body.appendChild(drop);
+  const MAXSHOW=300;
+  let LIST=[],SHOWN=[],HL=-1;
+  function openDrop(){
+    if(!LIST.length){closeDrop();return;}
+    const toks=nameInp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let res=LIST;
+    if(toks.length){
+      const m=LIST.filter(x=>toks.every(t=>x.n.includes(t)));
+      res=m.filter(x=>x.n.startsWith(toks[0])).concat(m.filter(x=>!x.n.startsWith(toks[0])));
+    }
+    SHOWN=res.slice(0,MAXSHOW);HL=-1;
+    drop.innerHTML=SHOWN.length
+      ?SHOWN.map((x,i)=>`<div class="smopt" data-i="${i}"><span>${esc(x.e[0])}</span><span class="k">${esc(x.e[1])} · ${KIND[x.e[3]]}</span></div>`).join('')+(res.length>MAXSHOW?`<div class="smmore">… ${res.length-MAXSHOW} more — keep typing to narrow</div>`:'')
+      :'<div class="smmore">No matching map or curve</div>';
+    const rc=nameInp.getBoundingClientRect();
+    drop.style.left=rc.left+'px';drop.style.top=(rc.bottom+2)+'px';drop.style.minWidth=rc.width+'px';
+    drop.style.maxHeight=Math.max(120,Math.min(320,window.innerHeight-rc.bottom-12))+'px';
+    drop.classList.add('on');drop.scrollTop=0;
+  }
+  function closeDrop(){drop.classList.remove('on');HL=-1;}
+  function paintHL(){
+    drop.querySelectorAll('.smopt').forEach((o,i)=>o.classList.toggle('hl',i===HL));
+    drop.querySelector('.smopt.hl')?.scrollIntoView({block:'nearest'});
+  }
+  function pick(x){
+    if(!x)return;
+    nameInp.value=x.e[0];closeDrop();updateInfo();
+    if(appSel.style.display!=='none'){appSel.value=String(x.e[2]);updateInfo();}
+    nameInp.focus();
+  }
+  drop.addEventListener('mousedown',e=>{e.preventDefault();const o=e.target.closest('.smopt');if(o)pick(SHOWN[+o.dataset.i]);});
+  nameInp.addEventListener('input',()=>{updateInfo();openDrop();});
+  nameInp.addEventListener('click',()=>{if(!drop.classList.contains('on'))openDrop();});
+  nameInp.addEventListener('blur',closeDrop);
+  window.addEventListener('resize',closeDrop);
+  nameInp.addEventListener('change',updateInfo);
+  appSel.addEventListener('change',updateInfo);
+  nameInp.addEventListener('keydown',e=>{
+    const open=drop.classList.contains('on');
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(!open){openDrop();return;}
+      if(!SHOWN.length)return;
+      HL=e.key==='ArrowDown'?Math.min(SHOWN.length-1,HL+1):Math.max(0,HL-1);
+      paintHL();return;
+    }
+    if(e.key==='Escape'&&open){e.preventDefault();closeDrop();return;}
+    if(e.key==='Enter'){
+      e.preventDefault();
+      if(open&&HL>=0){pick(SHOWN[HL]);return;}
+      closeDrop();smRead();
+    }
+  });
+  id('smToggle').addEventListener('click',()=>{
+    const c=!bar.classList.contains('collapsed');
+    bar.classList.toggle('collapsed',c);
+    id('smToggle').textContent=c?'▸ SM':'▾ SM';
+    setTimeout(()=>{try{Plotly.Plots.resize('plot3d');}catch{}},30);
+  });
+  refresh();
+  setInterval(refresh,5000);
+})();
 </script>
 </body>
 </html>
