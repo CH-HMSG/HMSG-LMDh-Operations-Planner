@@ -148,7 +148,7 @@ table.grid th,table.grid td{height:var(--ch,30px);min-width:0;width:var(--cw,62p
 table.grid th.y,table.grid th.corner{width:var(--axw,72px)}
 table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
 </style></head><body>
-<nav id="sidelinks"><a href="tools.html">All tools</a><a href="map-editor.html">Map Editor</a></nav>
+<nav id="sidelinks"><a href="https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/tools.html">All tools</a><a href="https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/map-editor.html">Map Editor</a></nav>
 <div id="app">
   <header id="topbar">
     <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 17 10 7l4 7 6-10"/><path d="M4 20h16"/></svg></div>
@@ -1212,7 +1212,7 @@ $('#btnEditor').onclick=()=>{
   if(!VIEW)return;const text=tsv('\t');
   try{localStorage.setItem('hmsg.mapeditor.import',JSON.stringify({t:Date.now(),text,dec:cfg.C.dec,name:VIEW.name,from:'WG Pre-Control Optimiser',lbl:{x:'NEng (rpm)',y:'Airflow (kg/h)',z:VIEW.ztitle}}))}catch{}
   navigator.clipboard?.writeText(text).catch(()=>{});
-  window.open('map-editor.html','_blank');
+  window.open('https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/map-editor.html','_blank');
   status('Opened in Map Editor · also copied, press Ctrl+V there if it opens empty','ok');
 };
 const tsv=sep=>!VIEW?'':['',...VIEW.X].join(sep)+'\n'+VIEW.Y.map((y,a)=>[y,...VIEW.G[a].map(VIEW.fmt)].join(sep)).join('\n');
