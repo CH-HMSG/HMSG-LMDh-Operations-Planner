@@ -211,7 +211,6 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
       <div class="field"><span class="lbl">|WG final − ctrl total| &lt; [%]</span><input autocomplete="off" type="number" step="0.05" data-s="F.tot"></div>
       <div class="field"><span class="lbl">Change measured over [s]</span><input autocomplete="off" type="number" step="0.1" data-s="F.dnwin"></div>
       <div class="field"><span class="lbl">NEng above [rpm]</span><input autocomplete="off" type="number" data-s="F.neng"></div>
-      <div class="field"><span class="lbl">.ssn2 resample [Hz]</span><input autocomplete="off" type="number" data-s="C.rate"></div>
       <div class="field"><span class="lbl">Correction from</span><select data-s="C.mode"><option value="res">WG final − base map</option><option value="pid">P + I + D</option></select></div>
       <div class="field"><span class="lbl">Bank tolerance P+I+D [%]</span><input autocomplete="off" type="number" step="0.1" data-s="C.bankTol"></div>
     </div></div>
@@ -242,7 +241,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.00 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.10 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -863,22 +862,26 @@ function propose(M,C,W,o){
 }
 
 /* ---------- .ssn2 source (uses Session from the Session Checker) ---------- */
-// names: Map(paramId -> ATLAS name). Resamples onto a common grid (hold last value).
-function ssn2Source(S,name,names,rateHz){
+/* .ssn2 run: channels are put on one time grid at the logged rate of the channels used (setRate), hold last value */
+function ssn2Source(S,name,names){
   const pairs=[];
   for(const[id,g]of S.groups){const n=names.get(id);if(!n)continue;const app=g[0].app||'';pairs.push([n.includes(':')||!app?n:n+':'+app,id]);}
   const reg=makeRegistry(pairs);
-  const t0=S.info.start,t1=S.info.end,dt=1/rateHz,N=Math.max(0,Math.floor((t1-t0)/1e9*rateHz));
-  const t=new Float64Array(N);for(let i=0;i<N;i++)t[i]=t0/1e9+i*dt;
-  const cache=new Map();
-  const series=id=>{
-    if(cache.has(id))return cache.get(id);
-    const[T,V]=S.read(id);if(!T.length){cache.set(id,null);return null;}
-    const r=new Float64Array(N);let j=0;
-    for(let i=0;i<N;i++){const tn=t0+i*dt*1e9;while(j+1<T.length&&T[j+1]<=tn)j++;r[i]=T[j]<=tn?V[j]:NaN;}
-    cache.set(id,r);return r;
-  };
-  return{kind:'ssn2',name,reg,dt,t,len:N,series,info:`${S.info.identifier} · ${pairs.length.toLocaleString()} named parameters · resampled ${rateHz} Hz`,session:S};
+  const t0=S.info.start,t1=S.info.end;
+  const src={kind:'ssn2',name,reg,session:S,dt:0.1,t:new Float64Array(0),len:0,rate:0,info:''};
+  const raw=new Map(),cache=new Map();
+  const read=id=>{if(!raw.has(id))raw.set(id,S.read(id));return raw.get(id)};
+  /* logged rate of a channel: median time step of its samples */
+  src.loggedHz=id=>{const[T]=read(id);if(T.length<3)return 0;const d=[];for(let i=1;i<T.length;i++){const x=T[i]-T[i-1];if(x>0)d.push(x)}if(!d.length)return 0;d.sort((a,b)=>a-b);return 1e9/d[d.length>>1]};
+  src.setRate=hz=>{hz=Math.max(1,Math.min(1000,Math.round(hz)||10));if(hz===src.rate)return;src.rate=hz;src.dt=1/hz;
+    const N=Math.max(0,Math.floor((t1-t0)/1e9*hz));src.len=N;src.t=new Float64Array(N);for(let i=0;i<N;i++)src.t[i]=t0/1e9+i*src.dt;cache.clear();
+    src.info=`${S.info.identifier} · ${pairs.length.toLocaleString()} named parameters · ${hz} Hz`};
+  src.series=id=>{if(cache.has(id))return cache.get(id);const[T,V]=read(id);if(!T.length){cache.set(id,null);return null}
+    const N=src.len,dt=src.dt,r=new Float64Array(N);let j=0;
+    for(let i=0;i<N;i++){const tn=t0+i*dt*1e9;while(j+1<T.length&&T[j+1]<=tn)j++;r[i]=T[j]<=tn?V[j]:NaN}
+    cache.set(id,r);return r};
+  src.setRate(10);
+  return src;
 }
 /* ATLAS names library (same format as the Session Checker): entries [name, desc, conv, app, mask, shift, channelNames] */
 const skey=(app,mask,shift,ch)=>(app||'')+'|'+((Number(mask)>>>0))+'|'+(Number(shift)||0)+'|'+ch;
@@ -907,7 +910,7 @@ const DEF_F={nmin:80000,emax:2000,dnmax:10000,dnwin:0.5,imax:14.8,dmax:2,pmax:2,
 const DEF_X={gear:true,gpre:0.1,gpost:0.5};
 /* fallback for runs without gearbox channels (text exports): NEng drop + flat turbo speed SP, fixed settings */
 const FALLBACK={fallback:true,fallbackAlways:false,drop:700,dropt:0.2,upn:5500,upa:550,frztol:30,frzt:0.3,frzmin:100000,pre:0.2,post:1.3};
-const DEF_C={mode:'res',gain:1,hits:10,step:3,dec:2,rate:10,combine:true,bankTol:1,smooth:0.5};
+const DEF_C={mode:'res',gain:1,hits:10,step:3,dec:2,combine:true,bankTol:1,smooth:0.5};
 const defRoles=()=>Object.fromEntries(ROLE_DEFS.map(([k,,d,,common])=>[k,common?{1:d}:{1:d.replace(/\{b\}/g,1),2:d.replace(/\{b\}/g,2)}]));
 let cfg={manual:{},roles:defRoles(),F:{...DEF_F},X:{...DEF_X},C:{...DEF_C},maps:{1:'',2:''},link:true};
 /* nothing is kept between page loads: every start is clean (old saved state from earlier versions is removed) */
@@ -987,7 +990,7 @@ async function addFiles(list){
   relink();ready();
 }
 function relink(){
-  for(const r of st.runs)if(r.S){const names=structNames(r.S,st.names.entries,st.names.ids);r.src=ssn2Source(r.S,r.file,names,cfg.C.rate)}
+  for(const r of st.runs)if(r.S){const names=structNames(r.S,st.names.entries,st.names.ids);r.src=ssn2Source(r.S,r.file,names)}
   autoPick();persist();renderRuns();renderRoles();
 }
 function renderRuns(){
@@ -1059,7 +1062,7 @@ function bind(){
   document.querySelectorAll('[data-s]').forEach(el=>{const[g,k]=el.dataset.s.split('.');
     if(el.type==='checkbox'){el.checked=!!cfg[g][k];el.onchange=()=>{cfg[g][k]=el.checked;persist();cards();if(st.res)drawOut()}}
     else if(el.tagName==='SELECT'){el.value=cfg[g][k];el.onchange=()=>{cfg[g][k]=el.value;persist();if(st.res)drawOut()}}
-    else{el.value=cfg[g][k];el.oninput=()=>{cfg[g][k]=+el.value;persist();if(g==='C'&&k!=='rate'&&st.res)drawOut()};if(g==='C'&&k==='rate')el.onchange=relink}});
+    else{el.value=cfg[g][k];el.oninput=()=>{cfg[g][k]=+el.value;persist();if(g==='C'&&st.res)drawOut()}}});
   $('#gain').value=Math.round(cfg.C.gain*100);$('#gainVal').textContent=Math.round(cfg.C.gain*100)+'%';
   $('#smooth').value=Math.round(cfg.C.smooth*100);$('#smoothVal').textContent=Math.round(cfg.C.smooth*100)+'%';
   cards();
@@ -1098,6 +1101,7 @@ function calc(){
   st.res={1:[],2:[]};
   const comb=cfg.C.combine,avg=avgMap(map(1),map(2));st.res.avg=avg;
   const X={...FALLBACK,...cfg.X};
+  for(const r of st.runs)if(r.S){let hz=0;for(const[k,,,,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const id=resolve(r.src.reg,cfg.roles[k][b]||'',b);if(id!==null&&id!==undefined)hz=Math.max(hz,r.src.loggedHz(id))}r.src.setRate(hz||10)}
   for(const b of[1,2])for(const r of st.runs){const fr=makeFrame(r.src,cfg.roles);
     st.res[b].push({name:r.file,r:analyse(fr,b,comb?avg:map(b),cfg.F,X,map(b)),dur:fr.len*fr.dt,dt:fr.dt})}
   $('#outPanel').hidden=false;$('#mapPanel').hidden=false;renderRunTab();drawOut();
