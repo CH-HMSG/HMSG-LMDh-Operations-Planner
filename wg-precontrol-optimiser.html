@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>HMSG - LMDh WG Pre-Control Optimised</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>HMSG - LMDh WG Pre-Control Optimiser</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -152,7 +152,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
 <div id="app">
   <header id="topbar">
     <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 17 10 7l4 7 6-10"/><path d="M4 20h16"/></svg></div>
-      <div class="brandtext"><div class="appname">HMSG - LMDh WG Pre-Control Optimised</div><div class="tag">Wastegate pre-control map from quasi-steady turbo speed</div></div></div>
+      <div class="brandtext"><div class="appname">HMSG - LMDh WG Pre-Control Optimiser</div><div class="tag">Wastegate pre-control map from quasi-steady turbo speed</div></div></div>
     <div class="spacer"></div>
     <div id="statusMini"><span class="dot"></span><span id="statusMiniText">Open runs and paste the base map</span></div>
     <div class="popw"><button class="ghost sm" id="namesBtn"><span class="dot" id="namesDot"></span>&nbsp; ATLAS names</button>
@@ -242,7 +242,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimised runs entirely in your browser. Session files never leave this page.</footer>
+  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.00 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -667,7 +667,7 @@ function lowerBound(a,x){let l=0,h=a.length;while(l<h){const m=(l+h)>>>1;if(a[m]
 function upperBound(a,x){let l=0,h=a.length;while(l<h){const m=(l+h)>>>1;if(a[m]<=x)l=m+1;else h=m}return l}
 
 </script>
-<script>/* ===== WG Pre-Control Optimised core (no DOM) ===== */
+<script>/* ===== WG Pre-Control Optimiser core (no DOM) ===== */
 const ROLE_DEFS=[
  // key, label, default ATLAS name ({b} = bank 1/2), optional, common to both banks
  ['neng','Engine speed (map X)','IS_NEng_rpm:APP1',false,true],
@@ -897,7 +897,7 @@ function structNames(S,entries,ids){
 }
 if(typeof module!=='undefined')module.exports={smoothDelta,combinePid,avgMap,combineBanks,baseName,ROLE_RX,shiftMask,ROLE_DEFS,TEMPLATE_25,makeRegistry,resolve,parseText,makeFrame,parseMap,lookup,analyse,accumulate,propose,median,ssn2Source,structNames};
 </script>
-<script>/* ===== WG Pre-Control Optimised UI ===== */
+<script>/* ===== WG Pre-Control Optimiser UI ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tick=()=>new Promise(r=>setTimeout(r));
@@ -1210,7 +1210,7 @@ $('#heat').onchange=drawOut;$('#camReset').onclick=()=>{CAM=null;plot3d()};
 /* hand the shown map to the Map Editor on this site; also copied to the clipboard */
 $('#btnEditor').onclick=()=>{
   if(!VIEW)return;const text=tsv('\t');
-  try{localStorage.setItem('hmsg.mapeditor.import',JSON.stringify({t:Date.now(),text,dec:cfg.C.dec,name:VIEW.name,from:'WG Pre-Control Optimised',lbl:{x:'NEng (rpm)',y:'Airflow (kg/h)',z:VIEW.ztitle}}))}catch{}
+  try{localStorage.setItem('hmsg.mapeditor.import',JSON.stringify({t:Date.now(),text,dec:cfg.C.dec,name:VIEW.name,from:'WG Pre-Control Optimiser',lbl:{x:'NEng (rpm)',y:'Airflow (kg/h)',z:VIEW.ztitle}}))}catch{}
   navigator.clipboard?.writeText(text).catch(()=>{});
   window.open('map-editor.html','_blank');
   status('Opened in Map Editor · also copied, press Ctrl+V there if it opens empty','ok');
