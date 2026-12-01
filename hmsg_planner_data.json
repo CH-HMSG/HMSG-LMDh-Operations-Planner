@@ -1489,6 +1489,20 @@
       "startDate": "2027-09-14",
       "endDate": "2027-09-14",
       "notes": "Car rebuild onsite"
+    },
+    {
+      "id": "E_o9j3zsz",
+      "chassisAssignments": [],
+      "engineAssignments": [],
+      "attendance": [],
+      "eventCode": "CW2707_PRC",
+      "name": "PRC SkDN",
+      "eventType": "SKD",
+      "status": "Draft",
+      "location": "Le Castellet",
+      "startDate": "2027-04-28",
+      "endDate": "2027-04-28",
+      "notes": "date and chassis tbc"
     }
   ],
   "leave": [
