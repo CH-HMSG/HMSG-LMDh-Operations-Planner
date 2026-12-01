@@ -862,7 +862,7 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": "Entry car17"
+          "notes": "Entry car17 - Start: 800km - End: 3400km"
         },
         {
           "engine": "18A",
@@ -870,7 +870,7 @@
         },
         {
           "engine": "19A",
-          "notes": "Entry car19"
+          "notes": "Entry car19 - Start: 800km - End: 3400km"
         },
         {
           "engine": "20A",
@@ -1050,7 +1050,16 @@
     {
       "id": "E_fukzsta",
       "chassisAssignments": [],
-      "engineAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "17A",
+          "notes": "New engine - expected finish: 800km"
+        },
+        {
+          "engine": "19A",
+          "notes": "New engine - expected finish: 800km"
+        }
+      ],
       "attendance": [],
       "eventCode": "270305_SIL",
       "name": "Silverstone Test",
@@ -1379,7 +1388,7 @@
       "engineAssignments": [
         {
           "engine": "08A",
-          "notes": ""
+          "notes": "New engine, top piston rings"
         }
       ],
       "attendance": [],
