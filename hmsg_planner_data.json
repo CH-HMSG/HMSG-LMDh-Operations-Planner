@@ -1426,7 +1426,16 @@
     {
       "id": "E_b3negrj",
       "chassisAssignments": [],
-      "engineAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "12A",
+          "notes": ""
+        },
+        {
+          "engine": "14A",
+          "notes": ""
+        }
+      ],
       "attendance": [],
       "eventCode": "270128_PRC",
       "name": "PRC",
@@ -1440,7 +1449,20 @@
     {
       "id": "E_t75yrhl",
       "chassisAssignments": [],
-      "engineAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "08A",
+          "notes": "Start: 0km - End: 300km - ch15 for Endurance 36h"
+        },
+        {
+          "engine": "17A",
+          "notes": "Start: 0km - End: 300km - SKDN Race car"
+        },
+        {
+          "engine": "19A",
+          "notes": "Start: 0km - End: 300km - SKDN Race car"
+        }
+      ],
       "attendance": [],
       "eventCode": "270217_PRC",
       "name": "PRC Skdn",
