@@ -1429,11 +1429,11 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": ""
+          "notes": "Start: 5250km*"
         },
         {
           "engine": "14A",
-          "notes": ""
+          "notes": "Start: 3375km"
         }
       ],
       "attendance": [],
