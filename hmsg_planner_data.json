@@ -893,7 +893,7 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": ""
+          "notes": " Start: 3400km - End: 5200km"
         },
         {
           "engine": "18A",
@@ -901,7 +901,7 @@
         },
         {
           "engine": "19A",
-          "notes": ""
+          "notes": " Start: 3400km - End: 5200km"
         },
         {
           "engine": "20A",
@@ -924,7 +924,7 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": ""
+          "notes": " Start: 5200km - End: 7000km"
         },
         {
           "engine": "18A",
@@ -932,7 +932,7 @@
         },
         {
           "engine": "19A",
-          "notes": ""
+          "notes": " Start: 5200km - End: 7000km"
         },
         {
           "engine": "20A",
@@ -954,12 +954,12 @@
       "chassisAssignments": [],
       "engineAssignments": [
         {
-          "engine": "19A",
-          "notes": ""
+          "engine": "18A",
+          "notes": "Start: 0km - End: 1800km"
         },
         {
           "engine": "20A",
-          "notes": ""
+          "notes": "Start: 0km - End: 1800km"
         }
       ],
       "attendance": [],
@@ -977,8 +977,16 @@
       "chassisAssignments": [],
       "engineAssignments": [
         {
+          "engine": "18A",
+          "notes": "Start: 1800km - End: 3600km - Prologue"
+        },
+        {
+          "engine": "20A",
+          "notes": "Start: 1800km - End: 3600km - Prologue"
+        },
+        {
           "engine": "22A",
-          "notes": ""
+          "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race"
         }
       ],
       "attendance": [],
