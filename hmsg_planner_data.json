@@ -1288,12 +1288,7 @@
     {
       "id": "E_0wam4xx",
       "chassisAssignments": [],
-      "engineAssignments": [
-        {
-          "engine": "09A",
-          "notes": ""
-        }
-      ],
+      "engineAssignments": [],
       "attendance": [
         {
           "person": "P_u7zibq8",
