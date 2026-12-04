@@ -584,13 +584,13 @@ class Session{
     this.groups=new Map();
     this.configs=new Map(rows('select ConfigurationSetId,ConfigurationSetIdentifier from ConfigurationSet'));
     for(const[pid,cs,id,cn,mask,shift,units,emask,lo,hi,fo,app]of rows('select ParameterId,ConfigurationSetId,ParameterIdentifier,ConversionName,BitMask,BitShift,Units,ErrorMask,LowerLimit,UpperLimit,FormatOverride,ApplicationName from ConfigurationSetParameter')){
-      const chs=(cp.get(cs+'_'+pid)||[]).filter(g=>this.rowOf.has(g)||this.index.has(g));
+      const all=cp.get(cs+'_'+pid)||[],chs=all.filter(g=>this.rowOf.has(g)||this.index.has(g));
       if(!chs.length)continue;
       const r=this.rat.get(cn),f=this.frm.get(cn),t=this.txt.get(cn);
       const u=units||(r&&r.u)||(f&&f.u)||(t&&t.units)||'';
       const iv=g=>this.channels.get(g).interval||2**62;
       chs.sort((a,b)=>iv(a)-iv(b));
-      const p={conv:cn,mask,shift,units:u,chs,group:pg.get(pid)||'',pid,cs,emask,lo,hi,fmt:fo||'',app:app||''};
+      const p={conv:cn,mask,shift,units:u,chs,all,group:pg.get(pid)||'',pid,cs,emask,lo,hi,fmt:fo||'',app:app||''};
       let a=this.groups.get(id);if(!a)this.groups.set(id,a=[]);a.push(p);
     }
     this._rows=new Map();this._cache=new Map();
@@ -729,15 +729,32 @@ function ssn2Source(S,name,names){
 }
 /* ATLAS names library (same format as the Session Checker): entries [name, desc, conv, app, mask, shift, channelNames] */
 const skey=(app,mask,shift,ch)=>(app||'')+'|'+((Number(mask)>>>0))+'|'+(Number(shift)||0)+'|'+ch;
-function structNames(S,entries,ids){
-  const idx=new Map();entries.forEach((e,i)=>{for(const ch of e[6]||[]){const k=skey(e[3],e[4],e[5],ch);let l=idx.get(k);if(!l)idx.set(k,l=[]);l.push(i)}});
-  const out=new Map();
+/* names of the channels of session S, as the Session Checker 2.4.4 finds them.
+   src[i]: where entry i comes from: 't:<software>' the team library file of exactly that software, 't~<software>' a team file of the
+   same software number, 'u<n>' a names file imported in the Session Checker (sw[n]: the software it was harvested from, if known),
+   'u?' imported there before that was recorded, 'f' a file imported here. Different builds can use the same channel for different
+   parameters, so for each software the names come first from what is exactly that software, then from single other files by how
+   many channels they match, then from names of mixed origin. A channel matched equally by two names is left unnamed. */
+function structNames(S,entries,ids,src,sw){
+  src=src||entries.map(()=>['u?']);sw=sw||[];
+  const idx=new Map();entries.forEach((e,i)=>{const m=new Map();for(const ch of e[6]||[])m.set(ch,(m.get(ch)||0)+1);for(const[ch,n]of m){const k=skey(e[3],e[4],e[5],ch);let l=idx.get(k);if(!l)idx.set(k,l=[]);l.push([i,n])}});
+  const out=new Map(),best=new Map(),cover=new Map();
   for(const[id,g]of S.groups){
     const cnt=new Map();
-    for(const p of g)for(const ch of p.chs){const c=S.channels.get(ch);if(!c||!c.name)continue;
-      for(const i of idx.get(skey(p.app,p.mask,p.shift,c.name))||[]){if(entries[i][2]&&p.conv&&entries[i][2]!==p.conv)continue;cnt.set(i,(cnt.get(i)||0)+1)}}
-    if(cnt.size){const mx=Math.max(...cnt.values()),best=[...cnt].filter(([,v])=>v===mx).map(([i])=>i);
-      if(new Set(best.map(i=>entries[i][0])).size===1){out.set(id,entries[best[0]][0]);continue;}}
+    for(const p of g){const mine=new Map();for(const ch of p.all||p.chs){const c=S.channels.get(ch);if(c&&c.name)mine.set(c.name,(mine.get(c.name)||0)+1)}
+      for(const[nm,k]of mine)for(const[i,n]of idx.get(skey(p.app,p.mask,p.shift,nm))||[]){if(entries[i][2]&&p.conv&&entries[i][2]!==p.conv)continue;cnt.set(i,(cnt.get(i)||0)+Math.min(k,n))}}
+    if(!cnt.size)continue;
+    const mx=Math.max(...cnt.values()),b=[...cnt].filter(([,v])=>v===mx).map(([i])=>i);best.set(id,b);
+    const cs=g[0].cs;let cv=cover.get(cs);if(!cv)cover.set(cs,cv=new Map());for(const k of new Set(b.flatMap(i=>src[i])))cv.set(k,(cv.get(k)||0)+1);
+  }
+  const pri=k=>k==='u?'?1e9:k==='f'?1.5e9:k[0]==='u'?-Number(k.slice(1)):k[0]==='t'?2e9:3e9;
+  const tier=(k,ident)=>k==='u?'||k==='f'?2:k==='t:'+ident?0:k[0]==='u'&&(sw[+k.slice(1)]||[]).includes(ident)?0:1;
+  const rank=new Map();
+  for(const[cs,cv]of cover){const ident=(S.configs&&S.configs.get(cs))||'';rank.set(cs,new Map([...cv].sort((x,y)=>tier(x[0],ident)-tier(y[0],ident)||y[1]-x[1]||pri(x[0])-pri(y[0])).map(([k],j)=>[k,j])))}
+  for(const[id,g]of S.groups){
+    const b=best.get(id);
+    if(b){const R=rank.get(g[0].cs),r=i=>Math.min(...src[i].map(k=>R.get(k)??1e9)),r0=Math.min(...b.map(r)),pick=b.filter(i=>r(i)===r0);
+      if(new Set(pick.map(i=>entries[i][0])).size===1){out.set(id,entries[pick[0]][0]);continue}}
     if(ids&&ids[id])out.set(id,ids[id]);
   }
   return out;
@@ -858,7 +875,7 @@ const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2
 /* channels offered first in each list; preselection as before (rpm, corr/fac/trim, lambda reading/setpoint) */
 const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,lamr:/lam/i,lamt:/lam/i};
 let cfg={...DEF,roles:DEF_ROLES(),maps:{1:'',2:''}};
-const st={runs:[],use:{},view:'values',bank:1,mapBank:1,res:null,names:{entries:[],ids:{},sources:[]},team:{state:'off',note:''}};
+const st={runs:[],use:{},view:'values',bank:1,mapBank:1,res:null,names:{entries:[],src:[],sw:[],ids:{},sources:[]},team:{state:'off',note:''}};
 const base=b=>parseBaseMap(cfg.maps[b]||'');
 const opts=()=>({...cfg,trimPct:Math.max(0,Math.min(40,+cfg.trimPctUI||0))/100,dThresh:+cfg.dThresh||Infinity,statMin:+cfg.statMin||1,trimAt:+cfg.trimAt||20,hardMult:Math.max(1,+cfg.hardMult||1)});
 
@@ -866,13 +883,20 @@ const opts=()=>({...cfg,trimPct:Math.max(0,Math.min(40,+cfg.trimPctUI||0))/100,d
 function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open('ssn2check',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function idbGet(k){const db=await idbOpen();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 const ekey=e=>[e[0],e[3],e[2],e[4],e[5],(e[6]||[]).join(',')].join('|');
-function addNames(entries,ids,label){const have=new Set(st.names.entries.map(ekey));let n=0;
-  for(const e of entries||[]){const k=ekey(e);if(!have.has(k)){have.add(k);st.names.entries.push(e);n++}}
+let NAMEKEYS=null,NAMEKEYS_OF=null;
+function addNames(entries,ids,label,srcOf=()=>['f']){
+  if(NAMEKEYS_OF!==st.names){NAMEKEYS=new Map(st.names.entries.map((e,i)=>[ekey(e),i]));NAMEKEYS_OF=st.names}let n=0;
+  for(const e of entries||[]){if(!e||!(e[6]||[]).length)continue;const k=ekey(e),s=srcOf(e);
+    if(NAMEKEYS.has(k)){const l=st.names.src[NAMEKEYS.get(k)];for(const x of s)if(!l.includes(x))l.push(x);continue}
+    NAMEKEYS.set(k,st.names.entries.length);st.names.entries.push(e.slice(0,7));st.names.src.push(s.slice());n++}
   for(const[id,nm]of Object.entries(ids||{}))if(!st.names.ids[id]){st.names.ids[id]=nm;n++}
   if(n&&label&&!st.names.sources.includes(label))st.names.sources.push(label);return n}
+/* names files imported in the Session Checker in this browser, with the import each name came from */
+function fromChecker(v){if(!v)return;const sw=(v.srcs||[]).map(x=>x.sw||[]),base=st.names.sw.length;st.names.sw.push(...sw);
+  addNames(v.entries,v.ids,'Session Checker (this browser)',e=>Array.isArray(e[7])&&e[7].length?e[7].map(j=>j<0||j>=sw.length?'u?':'u'+(base+j)):['u?'])}
 async function loadLocalNames(){
-  try{const v=await idbGet('atlasNames');if(v)addNames(v.entries,v.ids,'Session Checker (this browser)')}catch{}
-  try{const v=JSON.parse(localStorage.getItem('ssn2check.v1.atlas')||'null');if(v)addNames(v.entries,v.ids,'Session Checker (this browser)')}catch{}
+  try{fromChecker(await idbGet('atlasNames'))}catch{}
+  try{fromChecker(JSON.parse(localStorage.getItem('ssn2check.v1.atlas')||'null'))}catch{}
 }
 const calCfg=()=>{try{return JSON.parse(localStorage.getItem('hmsg.cal.cfg')||'null')||{}}catch{return{}}};
 function teamCfg(){try{const c=JSON.parse(localStorage.getItem('sc_team_repo')||'null');if(c&&c.owner&&c.repo)return{branch:'',...c}}catch{}const k=calCfg();return{owner:k.owner||'CH-HMSG',repo:k.repo||'HMSG-LMDh-Cal-Library',branch:''}}
@@ -881,6 +905,10 @@ async function gh(path){const r=await fetch('https://api.github.com'+path,{cache
   if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}const e=new Error(m||('HTTP '+r.status));e.status=r.status;throw e}return r.json()}
 const gunzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const b64dec=s=>Uint8Array.from(atob(String(s).replace(/\s/g,'')),c=>c.charCodeAt(0));
+/* team library: index.json is read once; for each opened run only the files of its own software are read
+   (exactly that software, else the newest file of the same software number), as the Session Checker does */
+const TEAM={idx:null,tree:null,blob:null,files:new Map(),loaded:new Map(),q:Promise.resolve(0)};
+const swIds=S=>[...((S&&S.configs)||new Map()).values()].filter(id=>/;[0-9A-F]{4}:/i.test(id));
 async function loadTeamNames(){
   if(!teamToken()){st.team={state:'off',note:'No GitHub token on this site.'};renderNames();return}
   const c=teamCfg(),rp=p=>`/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${p}`;
@@ -892,12 +920,26 @@ async function loadTeamNames(){
     const t=await gh(rp('/git/trees/'+dir.sha+'?recursive=1')),tree=new Map(t.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
     const isha=tree.get('atlas-names/index.json');if(!isha)throw new Error('no atlas-names/index.json');
     const blob=async sha=>b64dec((await gh(rp('/git/blobs/'+sha))).content);
-    const idx=JSON.parse(new TextDecoder().decode(await blob(isha)));let sw=0;
-    for(const[,ent]of Object.entries(idx.software||{})){const sha=tree.get(ent.file);if(!sha)continue;const d=JSON.parse(new TextDecoder().decode(await gunzip(await blob(sha))));addNames(d.entries,null,'Team library');sw++}
-    st.team={state:'ok',note:`${c.owner}/${c.repo}: ${sw} software`};
+    const idx=JSON.parse(new TextDecoder().decode(await blob(isha)));
+    Object.assign(TEAM,{idx,tree,blob,loaded:new Map()});
+    st.team={state:'ok',note:`${c.owner}/${c.repo}: ${Object.keys(idx.software||{}).length} software`};
   }catch(e){st.team={state:'err',note:(e.status===401?'Token refused':e.status===404?'Library not found or no access':'Could not read the team library')+': '+e.message}}
-  renderNames();relink();
+  renderNames();await teamFilesFor();renderNames();relink();
 }
+function teamFilesFor(){return TEAM.q=TEAM.q.then(async()=>{
+  if(st.team.state!=='ok'||!TEAM.idx)return 0;const sw=TEAM.idx.software||{};let n=0;
+  const newest=f=>Object.entries(sw).filter(([k])=>f(k)).sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date)))[0];
+  for(const r of st.runs)for(const ident of swIds(r.S)){
+    if(TEAM.loaded.has(ident))continue;
+    let ent=sw[ident];const exact=!!ent;if(!ent){const pre=ident.split('_')[0],a=newest(k=>k.split('_')[0]===pre);if(a)ent=a[1]}
+    TEAM.loaded.set(ident,ent?ent.file:'');if(!ent)continue;const sha=TEAM.tree.get(ent.file);if(!sha)continue;
+    try{let d=TEAM.files.get(sha);if(!d){d=JSON.parse(new TextDecoder().decode(await gunzip(await TEAM.blob(sha))));TEAM.files.set(sha,d)}
+      addNames(d.entries,null,'Team library',()=>[(exact?'t:':'t~')+ident]);n++}catch(e){console.warn('names file',ent.file,e)}
+  }
+  return n})}
+const namesFor=S=>structNames(S,st.names.entries,st.names.ids,st.names.src,st.names.sw);
+/* runs whose software files are not read yet: read them, then name the runs again */
+function teamCheck(){if(st.team.state==='ok'&&st.runs.some(r=>swIds(r.S).some(i=>!TEAM.loaded.has(i))))teamFilesFor().then(n=>{if(n){renderNames();relink()}})}
 async function importBackup(f){try{const d=JSON.parse(await f.text());const a=d.atlas||d;if(!a.entries&&!a.ids)throw new Error('no ATLAS names in this file');addNames(a.entries,a.ids,'Imported file');renderNames();relink()}catch(e){status('Could not import names: '+e.message,'err')}}
 function renderNames(){const t=st.team,n=st.names.entries.length+Object.keys(st.names.ids).length;
   $('#namesDot').className='dot '+(n?'ok':t.state==='busy'?'busy':t.state==='err'?'err':'');
@@ -913,7 +955,7 @@ async function addFiles(list){
     }catch(e){status(`Could not open ${f.name}: ${e.message}`,'err');return}}
   relink();ready();
 }
-function relink(){for(const r of st.runs)if(r.S)r.src=ssn2Source(r.S,r.file,structNames(r.S,st.names.entries,st.names.ids));renderRuns();renderRoles()}
+function relink(){for(const r of st.runs)if(r.S)r.src=ssn2Source(r.S,r.file,namesFor(r.S));renderRuns();renderRoles();teamCheck()}
 const roleName=(k,b)=>k==='x'?cfg.roles.x[1]:cfg.roles[k][b];
 const frame=(r,b)=>({len:r.src.len,t:r.src.t,get:role=>{const k=resolve(r.src.reg,roleName(role,b)||'',b);return k===null||k===undefined?null:r.src.series(k)}});
 const slots=()=>activeRoles().flatMap(([k,l,,c])=>c?[[k,1,l]]:[[k,1,l+' bank 1'],[k,2,l+' bank 2']]);
