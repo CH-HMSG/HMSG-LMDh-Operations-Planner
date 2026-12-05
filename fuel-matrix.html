@@ -862,15 +862,15 @@ function applySafetyCap(corr,hasData,on,pct){
   for(let y=0;y<out.length;y++)for(let x=0;x<out[0].length;x++){if(!hasData[y][x])continue;if(out[y][x]>hi){out[y][x]=hi;capped[y][x]=true}else if(out[y][x]<lo){out[y][x]=lo;capped[y][x]=true}}
   return{corr:out,capped};
 }
-function gaussianSmooth(g,mask){const nY=g.length,nX=g[0].length,K=[[1,2,1],[2,4,2],[1,2,1]];
-  return g.map((r,y)=>r.map((v,x)=>{if(mask&&!mask[y][x])return v;let ws=0,vs=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;if(mask&&!mask[yy][xx])continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*g[yy][xx]}return ws>0?vs/ws:v}))}
+function gaussianSmooth(g){const nY=g.length,nX=g[0].length,K=[[1,2,1],[2,4,2],[1,2,1]];
+  return g.map((r,y)=>r.map((v,x)=>{let ws=0,vs=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*g[yy][xx]}return ws>0?vs/ws:v}))}
 function finalMapFrom(base,G,o){
   const{corr:cc,capped}=applySafetyCap(G.corr,G.hasData,o.cap,o.capPct);
   const pct=Math.max(0.05,Math.min(1,o.step));
   const eff=pct<0.9999?cc.map(r=>r.map(c=>1+(c-1)*pct)):cc;
-  let fac=eff;if(o.smooth>0){const sm=gaussianSmooth(eff,G.hasData);fac=eff.map((r,y)=>r.map((c,x)=>G.hasData[y][x]?c*(1-o.smooth)+sm[y][x]*o.smooth:c))}
-  const vals=base.vals.map((r,y)=>r.map((v,x)=>v*fac[y][x]));
-  return{xh:base.xh,yh:base.yh,vals,base:base.vals,capped,hasData:G.hasData,corr:fac,hitCounts:G.hitCounts,confidence:G.confidence};
+  const raw=base.vals.map((r,y)=>r.map((v,x)=>v*eff[y][x]));
+  let vals=raw;if(o.smooth>0){const sm=gaussianSmooth(raw);vals=raw.map((r,y)=>r.map((v,x)=>v*(1-o.smooth)+sm[y][x]*o.smooth))}
+  return{xh:base.xh,yh:base.yh,vals,base:base.vals,capped,hasData:G.hasData,corr:eff,hitCounts:G.hitCounts,confidence:G.confidence};
 }
 if(typeof module!=='undefined')module.exports={parseTextFM,parseBaseMap,runHits,gridFromHits,finalMapFrom,gaussianSmooth,applySafetyCap,shiftMaskFM,nearestT,HIT_S};
 </script>
