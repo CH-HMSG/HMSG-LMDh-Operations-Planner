@@ -213,9 +213,9 @@ table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-si
         <div class="fc-body"><div class="field"><span class="lbl">Max Δ per ms</span><input type="number" min="0.01" step="0.01" data-s="dThresh"></div></div>
       </div>
       <div class="filter-card" data-card="shift">
-        <label class="fc-head"><input type="checkbox" data-s="shift"><span class="fc-title">Clutch &amp; Gear Shift Detection</span></label>
-        <div class="fc-desc">Pauses data collection for a short window after a sudden RPM drop, avoiding lean spikes from clutch and gear shift events.</div>
-        <div class="fc-body"><div class="field"><span class="lbl">RPM drop threshold</span><input type="number" min="50" step="50" data-s="rpmDrop"></div><div class="field"><span class="lbl">Pause duration (ms)</span><input type="number" min="200" step="100" data-s="pauseMs"></div></div>
+        <label class="fc-head"><input type="checkbox" data-s="shift"><span class="fc-title">Gear Shift Detection</span></label>
+        <div class="fc-desc">Leaves out samples while the gearshift status or the shift torque intervention is not 0 (as in the WG Pre-Control Optimiser), with a margin before and after.</div>
+        <div class="fc-body"><div class="field"><span class="lbl">Margin before [s]</span><input type="number" min="0" step="0.05" data-s="shiftPre"></div><div class="field"><span class="lbl">after [s]</span><input type="number" min="0" step="0.05" data-s="shiftPost"></div></div>
       </div>
       <div class="filter-card" data-card="lag">
         <label class="fc-head"><input type="checkbox" data-s="lag"><span class="fc-title">Transport Delay Compensation (Lambda Lag)</span></label>
@@ -257,7 +257,7 @@ table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-si
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG Fuel Matrix Pro v1.5 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG Fuel Matrix Pro v1.6 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -807,29 +807,40 @@ function runHits(fr,base,o){
   const need=[['X-axis',X],['Y-axis',Y]];
   let Cc=null,LR=null,LT=null;
   if(o.mode==='direct'){Cc=fr.get('corr');need.push(['correction',Cc])}else{LR=fr.get('lamr');LT=fr.get('lamt');need.push(['lambda reading',LR],['lambda setpoint',LT])}
+  let GS=null,TQ=null;if(o.shift){GS=fr.get('gshift');TQ=fr.get('tqi');need.push(['gearshift status',GS],['shift torque intervention',TQ])}
   const miss=need.filter(n=>!n[1]).map(n=>n[0]);if(miss.length){out.err='missing: '+miss.join(', ');return out}
+  const SH=o.shift?shiftMaskFM(fr.t,fr.len,GS,TQ,+o.shiftPre||0,+o.shiftPost||0):null;
   /* Step 1 — raw samples */
   let raw=[];
   for(let r=0;r<fr.len;r++){const xv=X[r],yv=Y[r];if(isnan(xv)||isnan(yv))continue;let cv;
     if(o.mode==='direct'){const c=Cc[r];cv=(isnan(c)||c===0)?1:c}
     else{const lr=LR[r],lt=LT[r];cv=(isnan(lr)||isnan(lt)||lr===0||lt===0)?1:lr/lt}
-    raw.push({t:fr.t[r]*1000,x:xv,y:yv,cv,rpm:xv})}
+    raw.push({t:fr.t[r]*1000,x:xv,y:yv,cv,rpm:xv,i:r})}
   raw.sort((a,b)=>a.t-b.t);out.raw=raw.length;
   /* Step 2 — Δ filter */
   let s=raw;
   if(o.delta&&s.length>1){const k=[s[0]];for(let i=1;i<s.length;i++){const dt=s[i].t-s[i-1].t,dx=Math.abs(s[i].x-s[i-1].x),rate=dt>0?dx/dt:0;if(rate<=o.dThresh)k.push(s[i])}s=k}
   out.afterDelta=s.length;
-  /* Step 3 — shift/clutch pause after an RPM drop */
-  if(o.shift&&s.length>1){const k=[];let pu=-Infinity;for(let i=0;i<s.length;i++){if(i>0){const drop=s[i-1].rpm-s[i].rpm;if(drop>=o.rpmDrop)pu=s[i].t+o.pauseMs}if(s[i].t>=pu)k.push(s[i])}s=k}
+  /* Step 3 — gear shifts: gearshift status or shift torque intervention not 0, margins before/after [s] */
+  if(SH)s=s.filter(q=>!SH[q.i]);
   out.afterShift=s.length;
   /* Step 4 — transport delay */
   let b=s;
-  if(o.lag&&s.length>1){b=s.map(q=>{let lag=o.lag4000;if(o.lagScale){const f=Math.max(0,Math.min(1,(q.rpm-4000)/3500));lag=o.lag4000+(o.lag7500-o.lag4000)*f}
-    const tt=q.t-lag;let bi=0,bd=Infinity;for(let k=0;k<s.length;k++){const d=Math.abs(s[k].t-tt);if(d<bd){bd=d;bi=k}}const src=s[bi];return{t:q.t,x:src.x,y:src.y,cv:q.cv,rpm:src.rpm}})}
+  if(o.lag&&s.length>1){const ts=Float64Array.from(s,q=>q.t);b=s.map(q=>{let lag=o.lag4000;if(o.lagScale){const f=Math.max(0,Math.min(1,(q.rpm-4000)/3500));lag=o.lag4000+(o.lag7500-o.lag4000)*f}
+    const tt=q.t-lag,src=s[nearestT(ts,tt)];return{t:q.t,x:src.x,y:src.y,cv:q.cv,rpm:src.rpm}})}
   /* Step 5 — bin */
   for(const q of b){if(q.x<o.minX||q.y<o.minY||q.x>o.maxX||q.y>o.maxY)continue;out.hits[nearestIndex(base.yh,q.y)][nearestIndex(base.xh,q.x)].push(q.cv);out.binned++}
   return out;
 }
+/* samples in a gear shift: GBX_StsGearShift != 0 or GBX_StsTqShiftIntv != 0, widened by pre/post seconds */
+function shiftMaskFM(t,N,GS,TQ,pre,post){
+  const m=new Uint8Array(N),on=i=>(GS&&!isnan(GS[i])&&GS[i]!==0)||(TQ&&!isnan(TQ[i])&&TQ[i]!==0);
+  for(let i=0;i<N;i++){if(!on(i))continue;let j=i;while(j+1<N&&on(j+1))j++;
+    for(let k=lowerBound(t,t[i]-pre-1e-9);k<N&&t[k]<=t[j]+post+1e-9;k++)m[k]=1;i=j}
+  return m}
+/* index of the sample nearest to time x in sorted times a (first one on a tie, as the full scan picked) */
+function nearestT(a,x){const n=a.length,h=lowerBound(a,x);if(h>=n)return lowerBound(a,a[n-1]);if(h===0)return 0;
+  const l=lowerBound(a,a[h-1]);return Math.abs(a[l]-x)<=Math.abs(a[h]-x)?l:h}
 /* Step 6 — statistics over all selected runs */
 function gridFromHits(runs,base,o){
   const nY=base.yh.length,nX=base.xh.length;
@@ -849,17 +860,17 @@ function applySafetyCap(corr,hasData,on,pct){
   for(let y=0;y<out.length;y++)for(let x=0;x<out[0].length;x++){if(!hasData[y][x])continue;if(out[y][x]>hi){out[y][x]=hi;capped[y][x]=true}else if(out[y][x]<lo){out[y][x]=lo;capped[y][x]=true}}
   return{corr:out,capped};
 }
-function gaussianSmooth(g){const nY=g.length,nX=g[0].length,K=[[1,2,1],[2,4,2],[1,2,1]];
-  return g.map((r,y)=>r.map((v,x)=>{let ws=0,vs=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*g[yy][xx]}return ws>0?vs/ws:v}))}
+function gaussianSmooth(g,mask){const nY=g.length,nX=g[0].length,K=[[1,2,1],[2,4,2],[1,2,1]];
+  return g.map((r,y)=>r.map((v,x)=>{if(mask&&!mask[y][x])return v;let ws=0,vs=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;if(mask&&!mask[yy][xx])continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*g[yy][xx]}return ws>0?vs/ws:v}))}
 function finalMapFrom(base,G,o){
   const{corr:cc,capped}=applySafetyCap(G.corr,G.hasData,o.cap,o.capPct);
   const pct=Math.max(0.05,Math.min(1,o.step));
   const eff=pct<0.9999?cc.map(r=>r.map(c=>1+(c-1)*pct)):cc;
-  const raw=base.vals.map((r,y)=>r.map((v,x)=>v*eff[y][x]));
-  let vals=raw;if(o.smooth>0){const sm=gaussianSmooth(raw);vals=raw.map((r,y)=>r.map((v,x)=>v*(1-o.smooth)+sm[y][x]*o.smooth))}
-  return{xh:base.xh,yh:base.yh,vals,base:base.vals,capped,hasData:G.hasData,corr:eff,hitCounts:G.hitCounts,confidence:G.confidence};
+  let fac=eff;if(o.smooth>0){const sm=gaussianSmooth(eff,G.hasData);fac=eff.map((r,y)=>r.map((c,x)=>G.hasData[y][x]?c*(1-o.smooth)+sm[y][x]*o.smooth:c))}
+  const vals=base.vals.map((r,y)=>r.map((v,x)=>v*fac[y][x]));
+  return{xh:base.xh,yh:base.yh,vals,base:base.vals,capped,hasData:G.hasData,corr:fac,hitCounts:G.hitCounts,confidence:G.confidence};
 }
-if(typeof module!=='undefined')module.exports={parseTextFM,parseBaseMap,runHits,gridFromHits,finalMapFrom,gaussianSmooth,applySafetyCap};
+if(typeof module!=='undefined')module.exports={parseTextFM,parseBaseMap,runHits,gridFromHits,finalMapFrom,gaussianSmooth,applySafetyCap,shiftMaskFM,nearestT};
 </script>
 <script>/* ===== Fuel Matrix Pro UI ===== */
 const $=s=>document.querySelector(s);
@@ -867,13 +878,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const tick=()=>new Promise(r=>setTimeout(r));
 function status(t,kind){$('#statusMini').className=kind||'';$('#statusMiniText').textContent=t||''}
 /* nothing is kept between page loads */
-const DEF={minX:0,minY:0,maxX:10000,maxY:1500,dec:3,step:1,cap:true,capPct:20,delta:false,dThresh:2,shift:false,rpmDrop:400,pauseMs:1500,lag:false,lag4000:220,lag7500:120,lagScale:true,
+const DEF={minX:0,minY:0,maxX:10000,maxY:1500,dec:3,step:1,cap:true,capPct:20,delta:false,dThresh:2,shift:false,shiftPre:0.1,shiftPost:0.3,lag:false,lag4000:220,lag7500:120,lagScale:true,
   stat:false,statMin:8,trimAt:20,trimPctUI:10,hard:false,hardRpm:6000,hardY:80,hardMult:5,smooth:0.35,mode:'direct'};
-const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda']];
+const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda'],
+  ['gshift','Gearshift status (0 = no shift)','direct lambda',true,'shift'],['tqi','Shift torque intervention (0 = none)','direct lambda',true,'shift']];
 /* default channels per bank */
-const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'}});
+const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'},gshift:{1:'GBX_StsGearShift'},tqi:{1:'GBX_StsTqShiftIntv'}});
 /* channels offered first in each list; preselection as before (rpm, corr/fac/trim, lambda reading/setpoint) */
-const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,lamr:/lam/i,lamt:/lam/i};
+const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,lamr:/lam/i,lamt:/lam/i,gshift:/shift|gear/i,tqi:/intv|shift/i};
 let cfg={...DEF,roles:DEF_ROLES(),maps:{1:'',2:''}};
 const st={runs:[],use:{},view:'values',bank:1,mapBank:1,res:null,names:{entries:[],src:[],sw:[],ids:{},sources:[]},team:{state:'off',note:''}};
 const base=b=>parseBaseMap(cfg.maps[b]||'');
@@ -956,10 +968,10 @@ async function addFiles(list){
   relink();ready();
 }
 function relink(){for(const r of st.runs)if(r.S)r.src=ssn2Source(r.S,r.file,namesFor(r.S));renderRuns();renderRoles();teamCheck()}
-const roleName=(k,b)=>k==='x'?cfg.roles.x[1]:cfg.roles[k][b];
+const roleName=(k,b)=>ROLES.some(r=>r[0]===k&&r[3])?(cfg.roles[k]||{})[1]:(cfg.roles[k]||{})[b];
 const frame=(r,b)=>({len:r.src.len,t:r.src.t,get:role=>{const k=resolve(r.src.reg,roleName(role,b)||'',b);return k===null||k===undefined?null:r.src.series(k)}});
 const slots=()=>activeRoles().flatMap(([k,l,,c])=>c?[[k,1,l]]:[[k,1,l+' bank 1'],[k,2,l+' bank 2']]);
-const activeRoles=()=>ROLES.filter(r=>r[2].includes(cfg.mode));
+const activeRoles=()=>ROLES.filter(r=>r[2].includes(cfg.mode)&&(!r[4]||cfg[r[4]]));
 function missing(r){return slots().filter(([k,b])=>roleName(k,b)&&resolve(r.src.reg,roleName(k,b),b)===null).map(([k,b])=>baseName(roleName(k,b)))}
 const unselected=()=>slots().filter(([k,b])=>!roleName(k,b)).map(s=>s[2]);
 function renderRuns(){
@@ -1005,7 +1017,7 @@ $('#btnClearMap').onclick=()=>{cfg.maps[st.mapBank]='';renderMap();ready()};
 const LIVE=new Set(['dec','cap','stat','statMin','trimAt','trimPctUI','hard','hardRpm','hardY','hardMult']);
 function bind(){
   document.querySelectorAll('[data-s]').forEach(el=>{const k=el.dataset.s;
-    if(el.type==='checkbox'){el.checked=!!cfg[k];el.onchange=()=>{cfg[k]=el.checked;cards();if(LIVE.has(k)&&st.res)redraw()}}
+    if(el.type==='checkbox'){el.checked=!!cfg[k];el.onchange=()=>{cfg[k]=el.checked;cards();if(k==='shift'){renderRuns();renderRoles();ready()}if(LIVE.has(k)&&st.res)redraw()}}
     else{el.value=cfg[k];el.oninput=()=>{cfg[k]=+el.value;if(LIVE.has(k)&&st.res)redraw()}}});
   $('#step').value=Math.round(cfg.step*100);$('#capPct').value=cfg.capPct;$('#smooth').value=Math.round(cfg.smooth*100);labels();cards();
 }
