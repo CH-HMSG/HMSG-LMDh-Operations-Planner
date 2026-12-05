@@ -1446,13 +1446,14 @@ function startRowResize(ev,r){
 <script>
 // ── SM link: read / write maps in McLaren System Monitor through the local HMSG SM Link helper ──
 (function(){
-  const BASE=location.protocol.startsWith('http')?'':'http://127.0.0.1:8765';
+  const BASE=(location.port==='8765'&&(location.hostname==='127.0.0.1'||location.hostname==='localhost'))?'':'http://127.0.0.1:8765';
   const KIND={'2AXIS':'3D map','1AXIS':'2D curve','AXIS':'axis','SCALAR':'scalar'};
   let IDX=[],BYNAME=new Map(),IDXVER=-1,CONN=false,BUSY=false,LAST=null;
   const bar=id('smbar'),nameInp=id('smName'),appSel=id('smApp'),info=id('smInfo');
 
   async function api(path,body){
     const opt=body?{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}:{};
+    if(location.protocol==='https:')opt.targetAddressSpace='loopback';
     const r=await fetch(BASE+path,opt);
     return r.json();
   }
