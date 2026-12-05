@@ -257,7 +257,7 @@ table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-si
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG Fuel Matrix Pro v1.7 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG Fuel Matrix Pro v1.8 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -804,15 +804,17 @@ function nearestIndex(bp,v){let bi=0,bd=Infinity;for(let i=0;i<bp.length;i++){co
 function runHits(fr,base,o){
   const X=fr.get('x'),Y=fr.get('y'),nY=base.yh.length,nX=base.xh.length;
   const out={err:null,raw:0,afterDelta:0,afterShift:0,binned:0,hits:Array.from({length:nY},()=>Array.from({length:nX},()=>[])),dt:fr.dt>0?fr.dt:fr.len>1?(fr.t[fr.len-1]-fr.t[0])/(fr.len-1):0};
-  const need=[['X-axis',X],['Y-axis',Y]];
+  const CUT=fr.get('cut'),need=[['X-axis',X],['Y-axis',Y],['cylinder cut',CUT]];
   let Cc=null,LR=null,LT=null;
   let EN=null;if(o.mode==='direct'){Cc=fr.get('corr');EN=fr.get('ena');out.noEna=!EN;need.push(['correction',Cc])}else{LR=fr.get('lamr');LT=fr.get('lamt');need.push(['lambda reading',LR],['lambda setpoint',LT])}
   let GS=null,TQ=null;if(o.shift){GS=fr.get('gshift');TQ=fr.get('tqi');need.push(['gearshift status',GS],['shift torque intervention',TQ])}
   const miss=need.filter(n=>!n[1]).map(n=>n[0]);if(miss.length){out.err='missing: '+miss.join(', ');return out}
   const SH=o.shift?shiftMaskFM(fr.t,fr.len,GS,TQ,+o.shiftPre||0,+o.shiftPost||0):null;
+  /* cylinder cut: only samples while CS_EffCylCut is 1 (all cylinders firing), from cutPost s after it becomes 1 until cutPre s before it leaves 1 */
+  const CM=shiftMaskFM(fr.t,fr.len,Float64Array.from(CUT,v=>v===v&&Math.abs(v-1)<=1e-6?0:1),null,+o.cutPre||0,+o.cutPost||0);
   /* Step 1 — raw samples */
   let raw=[];
-  for(let r=0;r<fr.len;r++){const xv=X[r],yv=Y[r];if(isnan(xv)||isnan(yv))continue;if(EN&&(isnan(EN[r])||EN[r]===0))continue;let cv;
+  for(let r=0;r<fr.len;r++){const xv=X[r],yv=Y[r];if(isnan(xv)||isnan(yv))continue;if(EN&&(isnan(EN[r])||EN[r]===0))continue;if(CM[r])continue;let cv;
     if(o.mode==='direct'){const c=Cc[r];cv=(isnan(c)||c===0)?1:c}
     else{const lr=LR[r],lt=LT[r];cv=(isnan(lr)||isnan(lt)||lr===0||lt===0)?1:lr/lt}
     raw.push({t:fr.t[r]*1000,x:xv,y:yv,cv,rpm:xv,i:r})}
@@ -880,14 +882,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const tick=()=>new Promise(r=>setTimeout(r));
 function status(t,kind){$('#statusMini').className=kind||'';$('#statusMiniText').textContent=t||''}
 /* nothing is kept between page loads */
-const DEF={minX:0,minY:0,maxX:10000,maxY:1500,dec:3,step:1,cap:true,capPct:20,delta:false,dThresh:2,shift:false,shiftPre:0.1,shiftPost:0.3,lag:false,lag4000:220,lag7500:120,lagScale:true,
+const DEF={minX:0,minY:0,maxX:10000,maxY:1500,dec:3,step:1,cap:true,capPct:20,delta:false,dThresh:2,shift:false,shiftPre:0.1,shiftPost:0.3,cutPre:0.1,cutPost:0.1,lag:false,lag4000:220,lag7500:120,lagScale:true,
   stat:false,statMin:8,trimAt:20,trimPctUI:10,hard:false,hardRpm:6000,hardY:80,hardMult:5,smooth:0.35,mode:'direct'};
-const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['ena','Closed loop active (0 = off, optional)','direct',false,null,true],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda'],
+const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['ena','Closed loop active (0 = off, optional)','direct',false,null,true],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda'],['cut','Cylinder cut efficiency (1 = all cylinders)','direct lambda',true],
   ['gshift','Gearshift status (0 = no shift)','direct lambda',true,'shift'],['tqi','Shift torque intervention (0 = none)','direct lambda',true,'shift']];
 /* default channels per bank */
-const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},ena:{1:'CS_EnaLamCtrl1',2:'CS_EnaLamCtrl2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'},gshift:{1:'GBX_StsGearShift'},tqi:{1:'GBX_StsTqShiftIntv'}});
+const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},ena:{1:'CS_EnaLamCtrl1',2:'CS_EnaLamCtrl2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'},cut:{1:'CS_EffCylCut'},gshift:{1:'GBX_StsGearShift'},tqi:{1:'GBX_StsTqShiftIntv'}});
 /* channels offered first in each list; preselection as before (rpm, corr/fac/trim, lambda reading/setpoint) */
-const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,ena:/ena|LamCtrl|clsd|closed/i,lamr:/lam/i,lamt:/lam/i,gshift:/shift|gear/i,tqi:/intv|shift/i};
+const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,ena:/ena|LamCtrl|clsd|closed/i,lamr:/lam/i,lamt:/lam/i,cut:/cyl|cut|eff/i,gshift:/shift|gear/i,tqi:/intv|shift/i};
 let cfg={...DEF,roles:DEF_ROLES(),maps:{1:'',2:''}};
 const st={runs:[],use:{},view:'values',bank:1,mapBank:1,res:null,names:{entries:[],src:[],sw:[],ids:{},sources:[]},team:{state:'off',note:''}};
 const base=b=>parseBaseMap(cfg.maps[b]||'');
