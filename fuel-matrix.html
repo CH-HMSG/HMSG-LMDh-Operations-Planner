@@ -226,7 +226,7 @@ table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-si
       <div class="filter-card" data-card="stat">
         <label class="fc-head"><input type="checkbox" data-s="stat"><span class="fc-title">Statistical Weighting &amp; Cell Readiness</span></label>
         <div class="fc-desc">Counts valid hits per cell. Above the trim trigger, the highest and lowest outliers are discarded before averaging. Cells are marked green, yellow or red by confidence.</div>
-        <div class="fc-body"><div class="field"><span class="lbl">Min hits for confidence</span><input type="number" min="1" step="1" data-s="statMin"></div><div class="field"><span class="lbl">Outlier trim trigger (hits)</span><input type="number" min="2" step="1" data-s="trimAt"></div><div class="field"><span class="lbl">Trim % each side</span><input type="number" min="0" max="40" step="1" data-s="trimPctUI"></div></div>
+        <div class="fc-body"><div class="field"><span class="lbl">Min hits for confidence (1 hit = 0.01 s)</span><input type="number" min="1" step="1" data-s="statMin"></div><div class="field"><span class="lbl">Outlier trim trigger (hits)</span><input type="number" min="2" step="1" data-s="trimAt"></div><div class="field"><span class="lbl">Trim % each side</span><input type="number" min="0" max="40" step="1" data-s="trimPctUI"></div></div>
       </div>
       <div class="filter-card" data-card="hard">
         <label class="fc-head"><input type="checkbox" data-s="hard"><span class="fc-title">Smart Target Adaption (Cell Hardness Zones)</span></label>
@@ -257,7 +257,7 @@ table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-si
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG Fuel Matrix Pro v1.6 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG Fuel Matrix Pro v1.7 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -803,16 +803,16 @@ function nearestIndex(bp,v){let bi=0,bd=Infinity;for(let i=0;i<bp.length;i++){co
 /* one run -> hit lists per cell. get(role) returns the run's array for a channel role */
 function runHits(fr,base,o){
   const X=fr.get('x'),Y=fr.get('y'),nY=base.yh.length,nX=base.xh.length;
-  const out={err:null,raw:0,afterDelta:0,afterShift:0,binned:0,hits:Array.from({length:nY},()=>Array.from({length:nX},()=>[]))};
+  const out={err:null,raw:0,afterDelta:0,afterShift:0,binned:0,hits:Array.from({length:nY},()=>Array.from({length:nX},()=>[])),dt:fr.dt>0?fr.dt:fr.len>1?(fr.t[fr.len-1]-fr.t[0])/(fr.len-1):0};
   const need=[['X-axis',X],['Y-axis',Y]];
   let Cc=null,LR=null,LT=null;
-  if(o.mode==='direct'){Cc=fr.get('corr');need.push(['correction',Cc])}else{LR=fr.get('lamr');LT=fr.get('lamt');need.push(['lambda reading',LR],['lambda setpoint',LT])}
+  let EN=null;if(o.mode==='direct'){Cc=fr.get('corr');EN=fr.get('ena');out.noEna=!EN;need.push(['correction',Cc])}else{LR=fr.get('lamr');LT=fr.get('lamt');need.push(['lambda reading',LR],['lambda setpoint',LT])}
   let GS=null,TQ=null;if(o.shift){GS=fr.get('gshift');TQ=fr.get('tqi');need.push(['gearshift status',GS],['shift torque intervention',TQ])}
   const miss=need.filter(n=>!n[1]).map(n=>n[0]);if(miss.length){out.err='missing: '+miss.join(', ');return out}
   const SH=o.shift?shiftMaskFM(fr.t,fr.len,GS,TQ,+o.shiftPre||0,+o.shiftPost||0):null;
   /* Step 1 — raw samples */
   let raw=[];
-  for(let r=0;r<fr.len;r++){const xv=X[r],yv=Y[r];if(isnan(xv)||isnan(yv))continue;let cv;
+  for(let r=0;r<fr.len;r++){const xv=X[r],yv=Y[r];if(isnan(xv)||isnan(yv))continue;if(EN&&(isnan(EN[r])||EN[r]===0))continue;let cv;
     if(o.mode==='direct'){const c=Cc[r];cv=(isnan(c)||c===0)?1:c}
     else{const lr=LR[r],lt=LT[r];cv=(isnan(lr)||isnan(lt)||lr===0||lt===0)?1:lr/lt}
     raw.push({t:fr.t[r]*1000,x:xv,y:yv,cv,rpm:xv,i:r})}
@@ -842,15 +842,17 @@ function shiftMaskFM(t,N,GS,TQ,pre,post){
 function nearestT(a,x){const n=a.length,h=lowerBound(a,x);if(h>=n)return lowerBound(a,a[n-1]);if(h===0)return 0;
   const l=lowerBound(a,a[h-1]);return Math.abs(a[l]-x)<=Math.abs(a[h]-x)?l:h}
 /* Step 6 — statistics over all selected runs */
+/* one hit = HIT_S seconds of binned data, so hit counts and thresholds do not depend on the logging rate */
+const HIT_S=0.01;
 function gridFromHits(runs,base,o){
   const nY=base.yh.length,nX=base.xh.length;
   const corr=Array.from({length:nY},()=>new Array(nX).fill(1)),hasData=corr.map(r=>r.map(()=>false)),hitCounts=corr.map(r=>r.map(()=>0)),confidence=corr.map(r=>r.map(()=>'none'));
   for(let y=0;y<nY;y++)for(let x=0;x<nX;x++){
-    const list=[].concat(...runs.map(r=>r.hits[y][x])),n=list.length;hitCounts[y][x]=n;if(!n)continue;
-    let vals=list;if(o.stat&&n>=o.trimAt&&o.trimPct>0){const so=list.slice().sort((a,b)=>a-b),tn=Math.floor(n*o.trimPct);vals=so.slice(tn,n-tn);if(!vals.length)vals=so}
+    const list=[].concat(...runs.map(r=>r.hits[y][x])),n=list.length,hc=Math.round(runs.reduce((a,r)=>a+r.hits[y][x].length*(r.dt>0?r.dt/HIT_S:1),0)*1e6)/1e6;hitCounts[y][x]=hc;if(!n)continue;
+    let vals=list;if(o.stat&&hc>=o.trimAt&&o.trimPct>0){const so=list.slice().sort((a,b)=>a-b),tn=Math.floor(n*o.trimPct);vals=so.slice(tn,n-tn);if(!vals.length)vals=so}
     corr[y][x]=vals.reduce((a,b)=>a+b,0)/vals.length;hasData[y][x]=true;
     let req=o.statMin;if(o.hard){const hz=(!isnan(o.hardRpm)&&base.xh[x]>=o.hardRpm)||(!isnan(o.hardY)&&base.yh[y]>=o.hardY);if(hz)req=o.statMin*o.hardMult}
-    confidence[y][x]=(o.stat||o.hard)?(n>=req?'green':n>=req*0.4?'yellow':'red'):'green';
+    confidence[y][x]=(o.stat||o.hard)?(hc>=req?'green':hc>=req*0.4?'yellow':'red'):'green';
   }
   return{corr,hasData,hitCounts,confidence};
 }
@@ -870,7 +872,7 @@ function finalMapFrom(base,G,o){
   const vals=base.vals.map((r,y)=>r.map((v,x)=>v*fac[y][x]));
   return{xh:base.xh,yh:base.yh,vals,base:base.vals,capped,hasData:G.hasData,corr:fac,hitCounts:G.hitCounts,confidence:G.confidence};
 }
-if(typeof module!=='undefined')module.exports={parseTextFM,parseBaseMap,runHits,gridFromHits,finalMapFrom,gaussianSmooth,applySafetyCap,shiftMaskFM,nearestT};
+if(typeof module!=='undefined')module.exports={parseTextFM,parseBaseMap,runHits,gridFromHits,finalMapFrom,gaussianSmooth,applySafetyCap,shiftMaskFM,nearestT,HIT_S};
 </script>
 <script>/* ===== Fuel Matrix Pro UI ===== */
 const $=s=>document.querySelector(s);
@@ -880,12 +882,12 @@ function status(t,kind){$('#statusMini').className=kind||'';$('#statusMiniText')
 /* nothing is kept between page loads */
 const DEF={minX:0,minY:0,maxX:10000,maxY:1500,dec:3,step:1,cap:true,capPct:20,delta:false,dThresh:2,shift:false,shiftPre:0.1,shiftPost:0.3,lag:false,lag4000:220,lag7500:120,lagScale:true,
   stat:false,statMin:8,trimAt:20,trimPctUI:10,hard:false,hardRpm:6000,hardY:80,hardMult:5,smooth:0.35,mode:'direct'};
-const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda'],
+const ROLES=[['x','Engine speed','direct lambda',true],['y','Airflow','direct lambda'],['corr','Correction factor','direct'],['ena','Closed loop active (0 = off, optional)','direct',false,null,true],['lamr','Lambda reading','lambda'],['lamt','Lambda setpoint','lambda'],
   ['gshift','Gearshift status (0 = no shift)','direct lambda',true,'shift'],['tqi','Shift torque intervention (0 = none)','direct lambda',true,'shift']];
 /* default channels per bank */
-const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'},gshift:{1:'GBX_StsGearShift'},tqi:{1:'GBX_StsTqShiftIntv'}});
+const DEF_ROLES=()=>({x:{1:'IS_NEng_rpm'},y:{1:'APS_MFlowAirCylStkBnk1_mgpstk',2:'APS_MFlowAirCylStkBnk2_mgpstk'},corr:{1:'CS_FacLamCtrlBnk1',2:'CS_FacLamCtrlBnk2'},ena:{1:'CS_EnaLamCtrl1',2:'CS_EnaLamCtrl2'},lamr:{1:'IS_Lam1',2:'IS_Lam2'},lamt:{1:'CS_LamSp1',2:'CS_LamSp2'},gshift:{1:'GBX_StsGearShift'},tqi:{1:'GBX_StsTqShiftIntv'}});
 /* channels offered first in each list; preselection as before (rpm, corr/fac/trim, lambda reading/setpoint) */
-const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,lamr:/lam/i,lamt:/lam/i,gshift:/shift|gear/i,tqi:/intv|shift/i};
+const CAND={x:/rpm|NEng/i,y:/load|MAP|PIntk|MFlowAir|Tq|Rel|Thr|Pedal|Air|kgph|mbar/i,corr:/corr|fac|trim|Lam|Fuel|Inj/i,ena:/ena|LamCtrl|clsd|closed/i,lamr:/lam/i,lamt:/lam/i,gshift:/shift|gear/i,tqi:/intv|shift/i};
 let cfg={...DEF,roles:DEF_ROLES(),maps:{1:'',2:''}};
 const st={runs:[],use:{},view:'values',bank:1,mapBank:1,res:null,names:{entries:[],src:[],sw:[],ids:{},sources:[]},team:{state:'off',note:''}};
 const base=b=>parseBaseMap(cfg.maps[b]||'');
@@ -969,13 +971,15 @@ async function addFiles(list){
 }
 function relink(){for(const r of st.runs)if(r.S)r.src=ssn2Source(r.S,r.file,namesFor(r.S));renderRuns();renderRoles();teamCheck()}
 const roleName=(k,b)=>ROLES.some(r=>r[0]===k&&r[3])?(cfg.roles[k]||{})[1]:(cfg.roles[k]||{})[b];
-const frame=(r,b)=>({len:r.src.len,t:r.src.t,get:role=>{const k=resolve(r.src.reg,roleName(role,b)||'',b);return k===null||k===undefined?null:r.src.series(k)}});
+const frame=(r,b)=>({len:r.src.len,dt:r.src.dt,t:r.src.t,get:role=>{const k=resolve(r.src.reg,roleName(role,b)||'',b);return k===null||k===undefined?null:r.src.series(k)}});
+const OPT=k=>ROLES.some(r=>r[0]===k&&r[5]);
 const slots=()=>activeRoles().flatMap(([k,l,,c])=>c?[[k,1,l]]:[[k,1,l+' bank 1'],[k,2,l+' bank 2']]);
 const activeRoles=()=>ROLES.filter(r=>r[2].includes(cfg.mode)&&(!r[4]||cfg[r[4]]));
-function missing(r){return slots().filter(([k,b])=>roleName(k,b)&&resolve(r.src.reg,roleName(k,b),b)===null).map(([k,b])=>baseName(roleName(k,b)))}
-const unselected=()=>slots().filter(([k,b])=>!roleName(k,b)).map(s=>s[2]);
+function missing(r){return slots().filter(([k,b])=>!OPT(k)&&roleName(k,b)&&resolve(r.src.reg,roleName(k,b),b)===null).map(([k,b])=>baseName(roleName(k,b)))}
+const unselected=()=>slots().filter(([k,b])=>!OPT(k)&&!roleName(k,b)).map(s=>s[2]);
 function renderRuns(){
-  $('#runList').innerHTML=st.runs.length?st.runs.map((r,k)=>{const m=missing(r),un=unselected(),s=m.length?'Missing: '+m.join(', '):un.length?'Not selected yet: '+un.join(', '):'All channels found';
+  $('#runList').innerHTML=st.runs.length?st.runs.map((r,k)=>{const m=missing(r),un=unselected(),om=slots().filter(([k,b])=>OPT(k)&&!(roleName(k,b)&&resolve(r.src.reg,roleName(k,b),b)!==null)).map(([,b])=>'bank '+b),
+      s=m.length?'Missing: '+m.join(', '):un.length?'Not selected yet: '+un.join(', '):'All channels found'+(om.length?' · no closed-loop channel for '+om.join(', ')+': all samples used':'');
     return`<div class="runrow" title="${esc(r.src.info+'\n'+s)}"><span class="dot ${m.length?'err':un.length?'busy':'ok'}"></span><b>${esc(r.file.replace(/\.(ssn2|txt|tsv|csv)$/i,''))}</b><span class="k">${r.src.kind==='ssn2'?'ssn2':'txt'}</span><span class="i">${esc(r.src.info+' · '+s)}</span><button class="ghost" data-rm="${k}">Remove</button></div>`}).join('')
     :'<button class="bigopen" id="bigOpen">Open runs…<small>.ssn2 sessions or ATLAS text exports · or drop files anywhere</small></button>';
   $('#btnOpen').hidden=!st.runs.length;if($('#bigOpen'))$('#bigOpen').onclick=()=>$('#files').click();
@@ -991,14 +995,14 @@ function renderRoles(){
   const sel=(k,b)=>{const cur=roleName(k,b)||'',bk=new RegExp(`(Bnk${b}|[^0-9]${b})(_|$)`,'i');let cand=small?names.slice():names.filter(n=>CAND[k].test(n));
     cand.sort((x,y)=>(bk.test(baseName(y))-bk.test(baseName(x)))||baseName(x).localeCompare(baseName(y)));cand=cand.slice(0,small?250:150);
     const curFull=names.find(n=>resolve(makeRegistry([[n,1]]),cur,b)!==null);if(cur&&!curFull)cand.unshift(cur);else if(curFull&&!cand.includes(curFull))cand.unshift(curFull);
-    const f=found(k,b),cls=!cur?(st.runs.length?'bad':''):f===null||f===st.runs.length?'':'bad';
+    const f=found(k,b),cls=OPT(k)?'':!cur?(st.runs.length?'bad':''):f===null||f===st.runs.length?'':'bad';
     return`<select class="${cls}" data-k="${k}" data-b="${b}" title="${esc(disp(curFull||cur))}"><option value="">— select channel —</option>${cand.map(n=>`<option value="${esc(n)}" ${n===curFull||(!curFull&&n===cur)?'selected':''}>${esc(disp(n))}${!curFull&&n===cur&&st.runs.length?' (not found)':''}</option>`).join('')}<option value="__other">Other channel…</option></select>`};
   $('#roles').innerHTML='<div class="rgrid"><div></div><div class="h">Bank 1</div><div class="h">Bank 2</div>'+activeRoles().map(([k,l,,c])=>`<div class="rl">${esc(l)}</div>`+(c?`<div class="span">${sel(k,1)}</div>`:`<div>${sel(k,1)}</div><div>${sel(k,2)}</div>`)).join('')+'</div>';
   document.querySelectorAll('#roles select').forEach(s=>s.onchange=()=>{const k=s.dataset.k,b=+s.dataset.b;
     if(s.value==='__other'){const i=document.createElement('input');i.type='text';i.setAttribute('list','names');i.placeholder='Type to search all channels';s.replaceWith(i);i.focus();
       i.onchange=()=>{if(i.value.trim())cfg.roles[k][b]=i.value.trim();renderRuns();renderRoles();ready()};i.onblur=()=>setTimeout(renderRoles,150);return}
     cfg.roles[k][b]=s.value;renderRuns();renderRoles();ready()});
-  let miss=0;for(const[k,b]of slots()){const f=found(k,b);if(f!==null&&f<st.runs.length)miss++}
+  let miss=0;for(const[k,b]of slots()){if(OPT(k))continue;const f=found(k,b);if(f!==null&&f<st.runs.length)miss++}
   $('#chSum').innerHTML=!st.runs.length?'· open a run to choose channels':miss?`· <span class="c-bad">${miss} channel${miss>1?'s':''} missing or not selected</span>`:'· <span class="c-ok">all channels found</span>';
   if(miss)openPanel('#chPanel',true);
 }
@@ -1038,7 +1042,7 @@ $('#btnReset').onclick=()=>{if(!confirm('Reset? This clears the runs, the base m
 function problems(){const p=[];
   if(!st.runs.length)p.push('No runs loaded: open a .ssn2 or text export.');
   for(const b of[1,2])if(!base(b))p.push(cfg.maps[b]?`Bank ${b} base map can't be read: first row X breakpoints, first column Y breakpoints.`:`No base map for bank ${b}.`);
-  if(st.runs.length)for(const[k,b,l]of slots())if(!roleName(k,b))p.push(`Select the ${l} channel (Channels).`);
+  if(st.runs.length)for(const[k,b,l]of slots())if(!roleName(k,b)&&!OPT(k))p.push(`Select the ${l} channel (Channels).`);
   for(const b of[1,2]){const sel=activeRoles().map(([k])=>roleName(k,b)).filter(Boolean);if(new Set(sel.map(s=>baseName(s).toLowerCase())).size<sel.length)p.push(`Bank ${b}: X, Y and ${cfg.mode==='direct'?'correction':'lambda'} channels must be different from each other.`)}
   for(const r of st.runs){const m=missing(r);if(m.length)p.push(`${r.file.replace(/\.(ssn2|txt|tsv|csv)$/i,'')}: missing ${m.join(', ')}.`)}
   return p}
@@ -1052,7 +1056,7 @@ $('#btnCalc').onclick=calc;
 function renderRunTab(){
   let h='<tr><th>Run</th><th>Bank</th><th class="n">Duration [s]</th><th class="n">Rate [Hz]</th><th class="n">Samples</th><th class="n">Valid</th><th class="n">After Δ filter</th><th class="n">After shift filter</th><th class="n">Binned</th></tr>';
   for(const b of[1,2])for(const x of st.res[b].runs){const r=x.h;h+=r.err?`<tr><td>${esc(x.name)}</td><td>${b}</td><td colspan="7" class="c-bad">${esc(r.err)}</td></tr>`:
-    `<tr><td>${esc(x.name)}</td><td>${b}</td><td class="n">${x.dur.toFixed(0)}</td><td class="n">${Math.round(x.hz)}</td><td class="n">${x.n.toLocaleString()}</td><td class="n">${r.raw.toLocaleString()}</td><td class="n">${cfg.delta?r.afterDelta.toLocaleString():'–'}</td><td class="n">${cfg.shift?r.afterShift.toLocaleString():'–'}</td><td class="n">${r.binned.toLocaleString()}</td></tr>`}
+    `<tr><td>${esc(x.name)}</td><td>${b}</td><td class="n">${x.dur.toFixed(0)}</td><td class="n">${Math.round(x.hz)}</td><td class="n">${x.n.toLocaleString()}</td><td class="n">${r.raw.toLocaleString()}${r.noEna?' <span class="faint">(no closed-loop channel: all samples)</span>':''}</td><td class="n">${cfg.delta?r.afterDelta.toLocaleString():'–'}</td><td class="n">${cfg.shift?r.afterShift.toLocaleString():'–'}</td><td class="n">${r.binned.toLocaleString()}</td></tr>`}
   $('#runTab').innerHTML=h;
   const all=[...st.res[1].runs,...st.res[2].runs],bad=all.filter(x=>x.h.err).length,used=b=>st.res[b].runs.reduce((s,x)=>s+(x.h.err?0:x.h.binned),0);
   $('#runSum').innerHTML=`· ${st.runs.length} run${st.runs.length>1?'s':''} · binned bank 1: ${used(1).toLocaleString()}, bank 2: ${used(2).toLocaleString()}`+(bad?` · <span class="c-bad">${bad} with errors</span>`:'');
@@ -1085,7 +1089,7 @@ function redraw(){
       h+=`<td class="${cls}" style="${mod&&heat?`background:${deltaColor(pct)};color:#fff`:''}" title="${esc(tip)}">${mod?`<div class="dtop">${sg}${pct.toFixed(1)}%</div><div class="dsub">${sg}${fmt(d,dec)}</div>`:'<span class="faint">·</span>'}</td>`}h+='</tr>'}}
   $('#out').innerHTML=h+'</tbody>';
   const sw=(css,t)=>`<span><span class="sw" style="${css}"></span>${t}</span>`,HG='linear-gradient(90deg,rgb(26,37,53),rgb(26,82,120),rgb(30,130,80),rgb(200,140,30),rgb(180,40,20))',DG='linear-gradient(90deg,#f02d2d,#2e302b,#28c864)';
-  $('#legend').innerHTML=st.view==='hits'?`<span>Few</span><span class="grad" style="background:${HG}"></span><span>Many</span><span>Samples binned per cell, all runs</span>`:st.view==='base'?`<span>Low</span><span class="grad" style="background:${HG}"></span><span>High</span>`:(st.view==='values'?`<span>Low</span><span class="grad" style="background:${HG}"></span><span>High</span>`:`<span>Decrease</span><span class="grad" style="background:${DG}"></span><span>Increase</span>`)
+  $('#legend').innerHTML=st.view==='hits'?`<span>Few</span><span class="grad" style="background:${HG}"></span><span>Many</span><span>Hits per cell, all runs (1 hit = 0.01 s of data)</span>`:st.view==='base'?`<span>Low</span><span class="grad" style="background:${HG}"></span><span>High</span>`:(st.view==='values'?`<span>Low</span><span class="grad" style="background:${HG}"></span><span>High</span>`:`<span>Decrease</span><span class="grad" style="background:${DG}"></span><span>Increase</span>`)
     +(st.view==='hits'||st.view==='base'?'':sw('box-shadow:inset 0 0 0 2px var(--warn)','Safety cap hit')+sw('outline:1.5px dashed rgba(255,255,255,.35);outline-offset:-2px','No log coverage (unchanged)'))
     +(conf&&st.view==='values'?'<span><span class="confdot c-green"></span>High confidence</span><span><span class="confdot c-yellow"></span>Building confidence</span><span><span class="confdot c-red"></span>Low / no confidence</span>':'');
   const capN=capped.flat().filter(Boolean).length,noN=hasData.flat().filter(v=>!v).length,nY=yh.length,nX=xh.length;
