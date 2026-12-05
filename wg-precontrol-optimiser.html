@@ -241,7 +241,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.10 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.11 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -924,7 +924,7 @@ const tick=()=>new Promise(r=>setTimeout(r));
 function status(t,kind){const m=$('#statusMini');m.className=kind||'';$('#statusMiniText').textContent=t||''}
 const KEY='wgff.v9';
 const DEF_F={nmin:80000,emax:2000,dnmax:10000,dnwin:0.5,imax:14.8,dmax:2,pmax:2,wgmin:5.5,wgmax:94.5,neng:2000,tot:0.1};
-const DEF_X={gear:true,gpre:0.1,gpost:0.5};
+const DEF_X={gear:true,gpre:0.1,gpost:0.3};
 /* fallback for runs without gearbox channels (text exports): NEng drop + flat turbo speed SP, fixed settings */
 const FALLBACK={fallback:true,fallbackAlways:false,drop:700,dropt:0.2,upn:5500,upa:550,frztol:30,frzt:0.3,frzmin:100000,pre:0.2,post:1.3};
 const DEF_C={mode:'res',gain:1,hits:10,step:3,dec:2,combine:true,bankTol:1,smooth:0.5};
