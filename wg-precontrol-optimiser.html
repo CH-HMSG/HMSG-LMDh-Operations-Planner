@@ -189,7 +189,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
       <div class="field"><span class="lbl">Tracking |SP − actual| &lt; [rpm]</span><input autocomplete="off" type="number" data-s="F.emax"></div>
       <div class="field"><span class="lbl">Steady |change| &lt; [rpm/s]</span><input autocomplete="off" type="number" data-s="F.dnmax"></div>
       <div class="field"><span class="lbl">Turbo speed above [rpm]</span><input autocomplete="off" type="number" data-s="F.nmin"></div>
-      <div class="field"><span class="lbl">Min hits per cell</span><input autocomplete="off" type="number" data-s="C.hits"></div>
+      <div class="field"><span class="lbl">Min hits per cell (1 hit = 0.01 s)</span><input autocomplete="off" type="number" data-s="C.hits"></div>
       <div class="field"><span class="lbl">Max step per cell [%]</span><input autocomplete="off" type="number" step="0.5" data-s="C.step"></div>
       <div class="field"><span class="lbl">Output decimals</span><input autocomplete="off" type="number" min="0" max="6" data-s="C.dec"></div>
       <div class="field"><span class="lbl">Apply part of the correction</span><div class="slider-wrap"><input type="range" id="gain" min="5" max="100" step="5" style="width:180px"><span class="sv" id="gainVal"></span></div></div>
@@ -241,7 +241,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.11 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.12 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -810,15 +810,17 @@ function analyse(fr,bank,base,F,X,checkBase){
     if(!ok)continue;out.nCand++;
     if(sm.m[i]){out.nShift++;continue;}
     out.nsp.push(sp[i]);
-    out.pts.push({ne:ne[i],air:air[i],res:base?wg[i]-lookup(base,ne[i],air[i]):NaN,pid,run:fr.name});
+    out.pts.push({ne:ne[i],air:air[i],res:base?wg[i]-lookup(base,ne[i],air[i]):NaN,pid,run:fr.name,dt:fr.dt});
   }
   return out;
 }
+/* one hit = HIT_S seconds of data, so hits and Min hits do not depend on the logging rate */
+const HIT_S=0.01;
 function accumulate(pts,M,mode){
   const nx=M.X.length,S=M.Y.map(()=>new Array(nx).fill(0)),W=M.Y.map(()=>new Array(nx).fill(0)),Q=M.Y.map(()=>new Array(nx).fill(0));
   for(const p of pts){const c=mode==='pid'?p.pid:p.res;if(isnan(c))continue;
-    const[j,wn]=seg(M.X,p.ne),[i,wa]=seg(M.Y,p.air);
-    for(const[a,b,w]of[[i,j,(1-wa)*(1-wn)],[i,j+1,(1-wa)*wn],[i+1,j,wa*(1-wn)],[i+1,j+1,wa*wn]]){S[a][b]+=w*c;W[a][b]+=w;Q[a][b]+=w*c*c;}}
+    const[j,wn]=seg(M.X,p.ne),[i,wa]=seg(M.Y,p.air),k=p.dt>0?Math.round(p.dt/HIT_S*1e12)/1e12:1;
+    for(const[a,b,w0]of[[i,j,(1-wa)*(1-wn)],[i,j+1,(1-wa)*wn],[i+1,j,wa*(1-wn)],[i+1,j+1,wa*wn]]){const w=w0*k;S[a][b]+=w*c;W[a][b]+=w;Q[a][b]+=w*c*c;}}
   const C=S.map((r,a)=>r.map((s,b)=>W[a][b]>0?s/W[a][b]:NaN));
   const SD=Q.map((r,a)=>r.map((q,b)=>W[a][b]>0?Math.sqrt(Math.max(0,q/W[a][b]-C[a][b]*C[a][b])):NaN));
   return{C,W,SD};
@@ -842,14 +844,14 @@ function combinePid(A,B,tol){
   const DIFF=C.map((r,a)=>r.map((_,j)=>A.W[a][j]>=1&&B.W[a][j]>=1?A.C[a][j]-B.C[a][j]:NaN));
   return{C,W,SD,DIFF,FLAG};
 }
-/* Gaussian 3x3 [1 2 1; 2 4 2; 1 2 1] on the applied change, over changed cells only (unchanged cells keep the base value),
-   blended with the unsmoothed change by strength 0..1 */
+/* Gaussian 3x3 [1 2 1; 2 4 2; 1 2 1] on the final map values, every cell (as in the Fuel Matrix),
+   blended with the unsmoothed map by strength 0..1 */
 function smoothDelta(P,M,s){
   if(!(s>0))return P;
   const K=[[1,2,1],[2,4,2],[1,2,1]],nY=P.length,nX=P[0].length;
-  return P.map((r,y)=>r.map((c,x)=>{if(isnan(c.d))return c;let ws=0,vs=0;
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;const q=P[yy][xx];if(isnan(q.d))continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*q.d}
-    const d=(1-s)*c.d+s*(vs/ws);return{v:M.Z[y][x]+d,d}}));
+  return P.map((r,y)=>r.map((c,x)=>{let ws=0,vs=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*P[yy][xx].v}
+    const v=c.v*(1-s)+(vs/ws)*s,d=v-M.Z[y][x];return{v,d:Math.abs(d)>1e-12?d:NaN}}));
 }
 function avgMap(A,B){
   if(!A||!B)return A||B;
@@ -1190,7 +1192,7 @@ function drawOut(){
   const chg='<span><span class="sw" style="box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)"></span>Changed cell</span>';
   if(st.view==='prop'){G=P.map(r=>r.map(c=>c.v));kind='heat';leg=grad(HG,'Low','High')+chg;ztitle='WG pre-control [%]'}
   else if(st.view==='delta'){G=P.map(r=>r.map(c=>c.d));kind='delta';leg=grad(DG,'Decrease (more open)','Increase (more closed)');ztitle='Δ vs base [%]'}
-  else if(st.view==='hits'){G=R.W;kind='heat';fmt=v=>v>0.05?v.toFixed(0):'';leg=grad(HG,'Few','Many')+'<span>Weighted samples per cell</span>';ztitle='Hits'}
+  else if(st.view==='hits'){G=R.W;kind='heat';fmt=v=>v>0.05?v.toFixed(0):'';leg=grad(HG,'Few','Many')+'<span>Hits per cell (1 hit = 0.01 s of data)</span>';ztitle='Hits'}
   else if(st.view==='diff'){G=R.DIFF;kind='delta';fmt=v=>isNaN(v)?'':v.toFixed(C.dec);leg=grad(DG,'Bank 2 higher','Bank 1 higher')+'<span>Bank 1 − bank 2 mean correction [%]</span>';ztitle='Bank 1 − bank 2 [%]'}
   else{G=M.Z;kind='heat';leg=grad(HG,'Low','High');ztitle='Base map [%]'}
   VIEW={X:M.X,Y:M.Y,G,fmt,ztitle,kind,name:comb?'WG pre-control (both banks)':'WG pre-control bank '+st.bank};
