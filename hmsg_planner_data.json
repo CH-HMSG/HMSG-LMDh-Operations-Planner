@@ -708,7 +708,7 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 4000 km - Expected Finish: 5000 km"
+          "notes": "Start: 4600 km - Expected Finish: 5600 km"
         },
         {
           "engine": "14A",
@@ -1158,7 +1158,7 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 3340 km - Expected Finish: 4400 km. New oil tank and airbox"
+          "notes": "Start: 3340 km - Finished : 4438.8 km. New oil tank and airbox"
         },
         {
           "engine": "14A",
@@ -1321,7 +1321,12 @@
     {
       "id": "E_qogebvo",
       "chassisAssignments": [],
-      "engineAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "12A",
+          "notes": "Start : 4438.8km New oil tank and airbox"
+        }
+      ],
       "attendance": [
         {
           "person": "P2",
@@ -1429,7 +1434,7 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 5250km*"
+          "notes": "Start: 5600km*"
         },
         {
           "engine": "14A",
