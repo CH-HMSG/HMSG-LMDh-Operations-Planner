@@ -78,6 +78,11 @@
     {
       "id": "16",
       "status": "Race",
+      "notes": "W19-2026"
+    },
+    {
+      "id": "20",
+      "status": "Race",
       "notes": "W19"
     },
     {
@@ -901,7 +906,8 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": "Entry car17 - Start: 1100km - End: 3700km"
+          "notes": "Entry car17 - Start: 1100km - End: 3700km",
+          "chassis": "21"
         },
         {
           "engine": "18A",
@@ -909,7 +915,8 @@
         },
         {
           "engine": "19A",
-          "notes": "Entry car19 - Start: 1100km - End: 3700km"
+          "notes": "Entry car19 - Start: 1100km - End: 3700km",
+          "chassis": "20"
         },
         {
           "engine": "20A",
@@ -924,7 +931,8 @@
       "location": "Qatar",
       "startDate": "2027-03-19",
       "endDate": "2027-03-27",
-      "notes": ""
+      "notes": "",
+      "expKm": 2600
     },
     {
       "id": "E_8ypddof",
@@ -932,7 +940,8 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": " Start: 3700km* - End: 5500km"
+          "notes": " Start: 3700km* - End: 5500km",
+          "chassis": "21"
         },
         {
           "engine": "18A",
@@ -940,7 +949,8 @@
         },
         {
           "engine": "19A",
-          "notes": " Start: 3700km* - End: 5500km"
+          "notes": " Start: 3700km* - End: 5500km",
+          "chassis": "20"
         },
         {
           "engine": "20A",
@@ -955,7 +965,8 @@
       "location": "Imola",
       "startDate": "2027-04-07",
       "endDate": "2027-04-11",
-      "notes": ""
+      "notes": "",
+      "expKm": 1800
     },
     {
       "id": "E_fivwldx",
@@ -963,7 +974,8 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": " Start: 5500km* - End: 7300km"
+          "notes": " Start: 5500km* - End: 7300km",
+          "chassis": "21"
         },
         {
           "engine": "18A",
@@ -971,7 +983,8 @@
         },
         {
           "engine": "19A",
-          "notes": " Start: 5500km* - End: 7300km"
+          "notes": " Start: 5500km* - End: 7300km",
+          "chassis": "20"
         },
         {
           "engine": "20A",
@@ -986,7 +999,8 @@
       "location": "Silverstone",
       "startDate": "2027-04-21",
       "endDate": "2027-04-25",
-      "notes": ""
+      "notes": "",
+      "expKm": 1800
     },
     {
       "id": "E_kstun7d",
@@ -994,11 +1008,13 @@
       "engineAssignments": [
         {
           "engine": "18A",
-          "notes": "Start: 0km - End: 1800km"
+          "notes": "Start: 0km - End: 1800km",
+          "chassis": "21"
         },
         {
           "engine": "20A",
-          "notes": "Start: 0km - End: 1800km"
+          "notes": "Start: 0km - End: 1800km",
+          "chassis": "20"
         }
       ],
       "attendance": [],
@@ -1009,7 +1025,8 @@
       "location": "Spa",
       "startDate": "2027-05-11",
       "endDate": "2027-05-15",
-      "notes": ""
+      "notes": "",
+      "expKm": 1800
     },
     {
       "id": "E_wmyi1k7",
@@ -1017,11 +1034,15 @@
       "engineAssignments": [
         {
           "engine": "18A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue"
+          "notes": "Start: 1800km* - End: 3600km - Prologue",
+          "expKmOverride": 1800,
+          "chassis": "21"
         },
         {
           "engine": "20A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue"
+          "notes": "Start: 1800km* - End: 3600km - Prologue",
+          "expKmOverride": 1800,
+          "chassis": "20"
         },
         {
           "engine": "22A",
@@ -1100,11 +1121,13 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": "Start: 300km* - End: 1100km"
+          "notes": "Start: 300km* - End: 1100km",
+          "chassis": "21"
         },
         {
           "engine": "19A",
-          "notes": "Start: 300km* - End: 1100km"
+          "notes": "Start: 300km* - End: 1100km",
+          "chassis": "20"
         }
       ],
       "attendance": [],
@@ -1115,7 +1138,8 @@
       "location": "Silverstone",
       "startDate": "2027-03-05",
       "endDate": "2027-03-05",
-      "notes": "Ch020 + ch021"
+      "notes": "Ch020 + ch021",
+      "expKm": 800
     },
     {
       "id": "E_puvnoyp",
@@ -1454,7 +1478,8 @@
       "engineAssignments": [
         {
           "engine": "08A",
-          "notes": "Start: 300km* - End: 8000km"
+          "notes": "Start: 300km* - End: 8000km",
+          "chassis": "15"
         }
       ],
       "attendance": [],
@@ -1465,7 +1490,8 @@
       "location": "Aragon",
       "startDate": "2027-02-25",
       "endDate": "2027-02-26",
-      "notes": "36h tbc - ch15"
+      "notes": "36h tbc - ch15",
+      "expKm": 7700
     },
     {
       "id": "E_h3kznt0",
@@ -1494,7 +1520,8 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 5600km* - End: 7000km*"
+          "notes": "Start: 5600km* - End: 7000km*",
+          "chassis": "15"
         },
         {
           "engine": "14A",
@@ -1509,7 +1536,8 @@
       "location": "Le Castellet",
       "startDate": "2027-01-28",
       "endDate": "2027-01-28",
-      "notes": "Software Torque Structure - ch015"
+      "notes": "Software Torque Structure - ch015",
+      "expKm": 1400
     },
     {
       "id": "E_t75yrhl",
@@ -1517,15 +1545,18 @@
       "engineAssignments": [
         {
           "engine": "08A",
-          "notes": "Start: 0km - End: 300km - ch15 for Endurance 36h"
+          "notes": "Start: 0km - End: 300km - ch15 for Endurance 36h",
+          "chassis": "15"
         },
         {
           "engine": "17A",
-          "notes": "Start: 0km - End: 300km - SKDN Race car"
+          "notes": "Start: 0km - End: 300km - SKDN Race car",
+          "chassis": "21"
         },
         {
           "engine": "19A",
-          "notes": "Start: 0km - End: 300km - SKDN Race car"
+          "notes": "Start: 0km - End: 300km - SKDN Race car",
+          "chassis": "20"
         }
       ],
       "attendance": [],
@@ -1536,7 +1567,8 @@
       "location": "Le Castellet",
       "startDate": "2027-02-17",
       "endDate": "2027-02-17",
-      "notes": "015 ahead of endurance test week 08\n020 ahead of season start\n021 ahead of season start"
+      "notes": "015 ahead of endurance test week 08\n020 ahead of season start\n021 ahead of season start",
+      "expKm": 300
     },
     {
       "id": "E_zc6ekqw",
