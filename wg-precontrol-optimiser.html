@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>HMSG - LMDh WG Pre-Control Optimiser</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>HMSG - LMDh Gearbox Barrel Learner</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -147,12 +147,41 @@ table.grid{table-layout:fixed;width:100%}
 table.grid th,table.grid td{height:var(--ch,30px);min-width:0;width:var(--cw,62px);padding:0 2px;font-size:var(--fs,12px);overflow:hidden}
 table.grid th.y,table.grid th.corner{width:var(--axw,72px)}
 table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
+table.grid td.capped{box-shadow:inset 0 0 0 2px var(--warn)}
+table.grid td.nodata{outline:1.5px dashed rgba(255,255,255,.22);outline-offset:-2px}
+table.grid td .dtop{font-weight:700;line-height:1.05}table.grid td .dsub{font-size:.8em;opacity:.85;line-height:1.05}
+.confdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+.confdot.c-green{background:var(--green);box-shadow:0 0 4px var(--green)}.confdot.c-yellow{background:var(--orange);box-shadow:0 0 4px var(--orange)}.confdot.c-red{background:var(--warn);box-shadow:0 0 4px var(--warn)}
+.filter-card .fc-body input[type=number]{width:110px}
+
+/* Gearbox Barrel Learner */
+.filter-card.fixed .fc-head{cursor:default}
+.filter-card.fixed .fc-desc,.filter-card.fixed .fc-body{margin-left:0}
+table.grid.bmap{--axw:190px;--ch:44px;--fs:13px}
+table.grid.bmap th.y{padding:0 12px;text-align:left}
+table.grid.bmap th.y .dtop{color:var(--text);font-size:12px}
+table.grid.bmap th.y .dsub{color:var(--faint);font-weight:500;font-size:10.5px;margin-top:2px}
+table.grid.bmap td.pick{cursor:pointer}
+table.grid.bmap td.pick:hover{filter:brightness(1.25)}
+table.grid.bmap td.sel{box-shadow:inset 0 0 0 2px var(--pri)!important}
+#evPlot{min-height:420px}
+#evPanel .rowbtns select{width:auto;min-width:180px}
+#cenCheck{margin-top:14px;border:1px solid var(--div);border-radius:10px;padding:12px 14px;background:var(--surf2)}
+#cenCheck .ccv{font-size:12px;line-height:1.7}
+#cenCheck .ccv b{font-weight:700}
+#cenCheck table.simple{margin-top:8px}
+#cenCheck table.simple th,#cenCheck table.simple td{padding:5px 9px}
+#cenCheck table.simple td.n,#cenCheck table.simple th.n{text-align:right;font-variant-numeric:tabular-nums}
+#cenCheck td.bad{color:var(--warn);font-weight:700}
+#cenCheck td.adj{color:var(--orange);font-weight:600}
+#cenCheck td.wr{color:var(--pri);font-weight:700}
+#cenCheck .ch{color:var(--faint);font-size:10.5px;font-weight:500}
 </style></head><body>
 <nav id="sidelinks"><a href="https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/tools.html">All tools</a><a href="https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/map-editor.html">Map Editor</a></nav>
 <div id="app">
   <header id="topbar">
     <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 17 10 7l4 7 6-10"/><path d="M4 20h16"/></svg></div>
-      <div class="brandtext"><div class="appname">HMSG - LMDh WG Pre-Control Optimiser</div><div class="tag">Wastegate pre-control map from quasi-steady turbo speed</div></div></div>
+      <div class="brandtext"><div class="appname">HMSG - LMDh Gearbox Barrel Learner</div><div class="tag">Barrel position thresholds learned from shift events</div></div></div>
     <div class="spacer"></div>
     <div id="statusMini"><span class="dot"></span><span id="statusMiniText">Open runs and paste the base map</span></div>
     <div class="popw"><button class="ghost sm" id="namesBtn"><span class="dot" id="namesDot"></span>&nbsp; ATLAS names</button>
@@ -170,11 +199,10 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
   </section>
 
   <section class="panel">
-    <h2><span class="n">2</span><span id="mapTitle">Base map</span><span class="spacer"></span>
-      <span class="seg" id="mapSeg"><button class="active" data-b="1">Bank 1</button><button data-b="2">Bank 2</button></span>
-      <label class="toggle-line" style="text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" id="linkMaps"><span class="lbl2">Bank 2 = Bank 1</span></label><button class="ghost sm" id="btnClearMap" style="text-transform:none;letter-spacing:0">Clear</button></h2>
-    <textarea id="mapIn" autocomplete="off" placeholder="Paste APS_PreCtrlNTurboCtrlBnk_perc_MapIp from Excel with both axes (first row NEng, first column airflow)…"></textarea>
+    <h2><span class="n">2</span>Base Barrel Map <span class="hs">GBX_UGearBarrel_mV_MapTab</span><span class="spacer"></span><button class="ghost sm" id="btnClearMap" style="text-transform:none;letter-spacing:0">Clear</button></h2>
+    <textarea id="mapIn" autocomplete="off" placeholder="Paste GBX_UGearBarrel_mV_MapTab from Excel: 5 rows × 9 gears (−1 … 7), top to bottom Upshift Disengaged, Engaged Upper, Engaged Center, Engaged Lower, Downshift Disengaged. The gear axis row and the row numbers 1–5 may be included…"></textarea>
     <div class="meta-line" id="mapMeta"></div>
+    <div id="cenCheck" hidden></div>
   </section>
 
   <section class="panel collapsible" id="chPanel">
@@ -186,63 +214,67 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
   <section class="panel">
     <h2><span class="n">4</span>Settings</h2>
     <div class="controls-flow" style="margin-bottom:16px">
-      <div class="field"><span class="lbl">Tracking |SP − actual| &lt; [rpm]</span><input autocomplete="off" type="number" data-s="F.emax"></div>
-      <div class="field"><span class="lbl">Steady |change| &lt; [rpm/s]</span><input autocomplete="off" type="number" data-s="F.dnmax"></div>
-      <div class="field"><span class="lbl">Turbo speed above [rpm]</span><input autocomplete="off" type="number" data-s="F.nmin"></div>
-      <div class="field"><span class="lbl">Min hits per cell (1 hit = 0.01 s)</span><input autocomplete="off" type="number" data-s="C.hits"></div>
-      <div class="field"><span class="lbl">Max step per cell [%]</span><input autocomplete="off" type="number" step="0.5" data-s="C.step"></div>
-      <div class="field"><span class="lbl">Output decimals</span><input autocomplete="off" type="number" min="0" max="6" data-s="C.dec"></div>
-      <div class="field"><span class="lbl">Apply part of the correction</span><div class="slider-wrap"><input type="range" id="gain" min="5" max="100" step="5" style="width:180px"><span class="sv" id="gainVal"></span></div></div>
+      <div class="field"><span class="lbl">Disengaged: edge → mid-travel [%]</span><input autocomplete="off" type="number" min="0" max="100" step="1" data-s="P.fdis"></div>
+      <div class="field"><span class="lbl">Engaged: edge → centre [%]</span><input autocomplete="off" type="number" min="0" max="100" step="1" data-s="P.feng"></div>
+      <div class="field"><span class="lbl">Min events per cell</span><input autocomplete="off" type="number" min="1" step="1" data-s="P.nmin"></div>
+      <div class="field"><span class="lbl">Min margin [× <span style="text-transform:none">σ</span>]</span><input autocomplete="off" type="number" min="0" step="0.5" data-s="P.k"></div>
+      <div class="field"><span class="lbl">Output decimals</span><input autocomplete="off" type="number" min="0" max="3" data-s="P.dec"></div>
     </div>
-    <div class="oneline" id="cardGear"><label class="toggle-line"><input type="checkbox" data-s="X.gear"><span class="lbl2">Exclude gearshifts</span></label>
-      <span class="ol-f"><span class="lbl">Margin before [s]</span><input autocomplete="off" type="number" step="0.05" data-s="X.gpre"></span>
-      <span class="ol-f"><span class="lbl">after [s]</span><input autocomplete="off" type="number" step="0.05" data-s="X.gpost"></span></div>
-    <div class="oneline" id="cardComb"><label class="toggle-line"><input type="checkbox" data-s="C.combine"><span class="lbl2">One map for both banks</span></label></div>
+    <div class="oneline" id="cardCen"><label class="toggle-line"><input type="checkbox" data-s="P.cenFromEcu"><span class="lbl2">Centerline row from the ECU</span></label>
+      <span class="faint" style="font-size:11px">Writes the ECU learned centreline GBX_UGearCenPosnCorrd_mV (map + adaptation) into row 3 of the learned map. Off: row 3 keeps the base map.</span>
+      <span style="font-size:11.5px" id="cenNote"></span></div>
   </section>
 
   <section class="panel collapsible" id="advPanel">
     <h2><span style="display:flex;align-items:center;gap:8px"><span class="n">5</span>Advanced Data Processing <span class="hs">(defaults are fine for most runs)</span></span><button class="ghost sm" type="button" id="advToggle">Expand</button></h2>
-    <div class="pbody"><div class="controls-flow">
-      <div class="field"><span class="lbl">|I| below (clamp) [%]</span><input autocomplete="off" type="number" step="0.1" data-s="F.imax"></div>
-      <div class="field"><span class="lbl">|P| below [%]</span><input autocomplete="off" type="number" step="0.1" data-s="F.pmax"></div>
-      <div class="field"><span class="lbl">|D| below [%]</span><input autocomplete="off" type="number" step="0.1" data-s="F.dmax"></div>
-      <div class="field"><span class="lbl">WG final min [%]</span><input autocomplete="off" type="number" step="0.1" data-s="F.wgmin"></div>
-      <div class="field"><span class="lbl">WG final max [%]</span><input autocomplete="off" type="number" step="0.1" data-s="F.wgmax"></div>
-      <div class="field"><span class="lbl">|WG final − ctrl total| &lt; [%]</span><input autocomplete="off" type="number" step="0.05" data-s="F.tot"></div>
-      <div class="field"><span class="lbl">Change measured over [s]</span><input autocomplete="off" type="number" step="0.1" data-s="F.dnwin"></div>
-      <div class="field"><span class="lbl">NEng above [rpm]</span><input autocomplete="off" type="number" data-s="F.neng"></div>
-      <div class="field"><span class="lbl">Correction from</span><select data-s="C.mode"><option value="res">WG final − base map</option><option value="pid">P + I + D</option></select></div>
-      <div class="field"><span class="lbl">Bank tolerance P+I+D [%]</span><input autocomplete="off" type="number" step="0.1" data-s="C.bankTol"></div>
-    </div></div>
+    <div class="pbody">
+      <div class="filter-card active fixed">
+        <div class="fc-head"><span class="fc-title">Preload plateau (disengaged rows)</span></div>
+        <div class="fc-desc">A plateau counts while the barrel moves less than the limit within the look-back, for at least the minimum time. Its furthest point is the learned edge.</div>
+        <div class="fc-body"><div class="field"><span class="lbl">Still limit [mV]</span><input autocomplete="off" type="number" min="1" step="1" data-s="A.still"></div><div class="field"><span class="lbl">Min plateau time [ms]</span><input autocomplete="off" type="number" min="0" step="1" data-s="A.dwell"></div></div>
+      </div>
+      <div class="filter-card active fixed">
+        <div class="fc-head"><span class="fc-title">Dog-to-dog stall (engaged rows)</span></div>
+        <div class="fc-desc">The stall bounces, so it uses a wider limit. Its point nearest the gear centre is the learned edge.</div>
+        <div class="fc-body"><div class="field"><span class="lbl">Stall limit [mV]</span><input autocomplete="off" type="number" min="1" step="1" data-s="A.stall"></div><div class="field"><span class="lbl">Min stall time [ms]</span><input autocomplete="off" type="number" min="0" step="1" data-s="A.tstall"></div></div>
+      </div>
+      <div class="filter-card active fixed">
+        <div class="fc-head"><span class="fc-title">Detection</span></div>
+        <div class="fc-desc">Events are found from the barrel only: an event opens when the barrel leaves the engaged band (disengaged rows) or crosses mid-travel toward the gear (engaged rows).</div>
+        <div class="fc-body"><div class="field"><span class="lbl">Look-back [ms]</span><input autocomplete="off" type="number" min="1" step="1" data-s="A.win"></div><div class="field"><span class="lbl">Engaged band [±mV]</span><input autocomplete="off" type="number" min="1" step="1" data-s="A.band"></div><div class="field"><span class="lbl"><span style="text-transform:none">σ</span> floor [mV]</span><input autocomplete="off" type="number" min="0" step="0.5" data-s="P.sigmin"></div><div class="field"><span class="lbl">Gear match tolerance</span><input autocomplete="off" type="number" min="0.01" max="0.49" step="0.01" data-s="P.gearTol"></div></div>
+      </div>
+    </div>
   </section>
 
-  <section class="panel">
-    <h2><span class="n">6</span>Smoothing <span class="hs">Gaussian 3×3 matrix</span></h2>
-    <div class="slider-wrap"><span class="lbl" style="white-space:nowrap">Smoothing strength</span><input type="range" id="smooth" min="0" max="100" step="5" style="width:260px"><span class="sv" id="smoothVal"></span></div>
-  </section>
-
-  <div class="calc-bar" style="flex-direction:column"><button class="pri big" id="btnCalc">Calculate Map</button><div id="calcMsg"></div></div>
+  <div class="calc-bar" style="flex-direction:column"><button class="pri big" id="btnCalc">Learn Map</button><div id="calcMsg"></div></div>
 
   <section class="panel collapsible" id="outPanel" hidden>
-    <h2><span style="display:flex;align-items:center;gap:8px"><span class="n">7</span>Runs <span class="hs" id="runSum"></span></span><button class="ghost sm" type="button" id="runToggle">Expand</button></h2>
+    <h2><span style="display:flex;align-items:center;gap:8px"><span class="n">6</span>Runs <span class="hs" id="runSum"></span></span><button class="ghost sm" type="button" id="runToggle">Expand</button></h2>
     <div class="pbody"><div class="scroll"><table class="simple" id="runTab"></table></div></div>
   </section>
   <section class="panel" id="mapPanel" hidden>
-    <h2><span class="n">8</span><span id="outTitle">Feed-forward map</span></h2>
+    <h2><span class="n">7</span><span id="outTitle">Learned Barrel Map</span> <span class="hs">GBX_UGearBarrel_mV_MapTab</span></h2>
     <div class="rowbtns" style="margin:0 0 12px;justify-content:space-between">
-      <div class="viewtabs" id="vTabs"><button class="active" data-v="prop">Values</button><button data-v="delta">Delta vs base</button><button data-v="hits">Hits</button><button data-v="diff" id="diffTab">Bank 1 − Bank 2</button><button data-v="base">Base map</button></div>
-      <span class="seg" id="bTabs"><button class="active" data-b="1">Bank 1</button><button data-b="2">Bank 2</button></span>
+      <div class="viewtabs" id="vTabs"><button class="active" data-v="values">Values</button><button data-v="delta">Delta vs base</button><button data-v="events">Events</button><button data-v="spread">Spread σ</button><button data-v="base">Base map</button></div>
+      <label class="toggle-line"><input type="checkbox" id="heat" checked><span class="lbl2">Heatmap colouring</span></label>
     </div>
     <div class="faint" style="font-size:11.5px;display:flex;gap:16px;flex-wrap:wrap" id="useRuns"></div>
     <div class="legend" id="legend"></div>
-    <div class="rowbtns" style="margin-top:10px"><label class="toggle-line"><input type="checkbox" id="show3d" checked><span class="lbl2">Show 3D view</span></label><label class="toggle-line"><input type="checkbox" id="heat" checked><span class="lbl2">Heatmap colouring</span></label></div>
-    <div class="vwrap"><div id="tableWrap"><table class="grid" id="out"></table></div>
-      <div id="p3col"><div class="p3head"><span class="lbl">3D surface</span><span class="spacer"></span><button class="sm" id="camReset">Reset view</button></div><div id="plot3d"></div></div></div>
+    <div id="tableWrap"><table class="grid bmap" id="out"></table></div>
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.12 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <section class="panel collapsible open" id="evPanel" hidden>
+    <h2><span style="display:flex;align-items:center;gap:8px"><span class="n">8</span>Event Review <span class="hs" id="evSum">click a learned cell in the map</span></span><button class="ghost sm" type="button" id="evToggle">Collapse</button></h2>
+    <div class="pbody">
+      <div class="rowbtns" style="margin:0 0 12px"><select id="evRow"></select><select id="evGear"></select><span class="faint" style="font-size:11.5px" id="evInfo"></span></div>
+      <div id="evPlot"></div>
+      <div class="legend" id="evLegend"></div>
+    </div>
+  </section>
+  <footer>HMSG - LMDh Gearbox Barrel Learner v1.1 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
+
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
 // https://github.com/kripken/emscripten/issues/5820
@@ -568,13 +600,13 @@ class Session{
     this.groups=new Map();
     this.configs=new Map(rows('select ConfigurationSetId,ConfigurationSetIdentifier from ConfigurationSet'));
     for(const[pid,cs,id,cn,mask,shift,units,emask,lo,hi,fo,app]of rows('select ParameterId,ConfigurationSetId,ParameterIdentifier,ConversionName,BitMask,BitShift,Units,ErrorMask,LowerLimit,UpperLimit,FormatOverride,ApplicationName from ConfigurationSetParameter')){
-      const all=cp.get(cs+'_'+pid)||[],chs=all.filter(g=>this.rowOf.has(g)||this.index.has(g));
+      const chs=(cp.get(cs+'_'+pid)||[]).filter(g=>this.rowOf.has(g)||this.index.has(g));
       if(!chs.length)continue;
       const r=this.rat.get(cn),f=this.frm.get(cn),t=this.txt.get(cn);
       const u=units||(r&&r.u)||(f&&f.u)||(t&&t.units)||'';
       const iv=g=>this.channels.get(g).interval||2**62;
       chs.sort((a,b)=>iv(a)-iv(b));
-      const p={conv:cn,mask,shift,units:u,chs,all,group:pg.get(pid)||'',pid,cs,emask,lo,hi,fmt:fo||'',app:app||''};
+      const p={conv:cn,mask,shift,units:u,chs,group:pg.get(pid)||'',pid,cs,emask,lo,hi,fmt:fo||'',app:app||''};
       let a=this.groups.get(id);if(!a)this.groups.set(id,a=[]);a.push(p);
     }
     this._rows=new Map();this._cache=new Map();
@@ -666,27 +698,30 @@ function lowerBound(a,x){let l=0,h=a.length;while(l<h){const m=(l+h)>>>1;if(a[m]
 function upperBound(a,x){let l=0,h=a.length;while(l<h){const m=(l+h)>>>1;if(a[m]<=x)l=m+1;else h=m}return l}
 
 </script>
-<script>/* ===== WG Pre-Control Optimiser core (no DOM) ===== */
+<script>
+/* ===== Gearbox Barrel Learner core (no DOM) ===== */
 const ROLE_DEFS=[
- // key, label, default ATLAS name ({b} = bank 1/2), optional, common to both banks
- ['neng','Engine speed (map X)','IS_NEng_rpm:APP1',false,true],
- ['air','Airflow (map Y, MFlowAirCyl)','APS_MFlowAirCmpBnk{b}_kgph:APP5',false,false],
- ['nsp','Turbo speed SP','APS_NChrgrSpBnk{b}_rpm:APP5',false,false],
- ['n','Turbo speed','IS_NChrgr{b}_rpm:APP1',false,false],
- ['wg','WG final demand','WG_PosnSpBnk{b}_perc:APP5',false,false],
- ['tot','Ctrl total (FF+PID)','APS_WstgtSpNTurboCtrlBnk{b}_Perc:APP5',true,false],
- ['p','P part','APS_WstgtSpNTurboCtrlPPartBnk{b}_perc:APP5',true,false],
- ['i','I part','APS_WstgtSpNTurboCtrlIPartBnk{b}_perc:APP5',true,false],
- ['d','D part','APS_WstgtSpNTurboCtrlDPartBnk{b}_perc:APP5',true,false],
- ['gear','Gear index (X.5 = between gears)','GBX_IdxGear',true,true],
- ['gshift','Gearshift status (0 = no shift)','GBX_StsGearShift',true,true],
- ['tqi','Shift torque intervention (0 = none, 6 = post-shift ramp)','GBX_StsTqShiftIntv',true,true]
+ // key, label, default ATLAS name, optional, common
+ ['barrel','Barrel position','IVA_U_Gear1:APP4',false,true],
+ ['gear','Gear (IVA_Gear)','IVA_Gear:APP4',true,true],
+ ['cen','ECU learned centreline, current gear (map + adaptation)','GBX_UGearCenPosnCorrd_mV:APP4',true,true],
+ ['map','ECU map centreline, current gear','GBX_UGearCenPosnFromMap_mV:APP4',true,true]
 ];
-/* column order of the named R08 re-export: used to name an export that has no names row */
-const TEMPLATE_25=['WG_PosnSpBnk1_perc:APP5','WG_PosnSpBnk2_perc:APP5','IS_PosnWstgt1_perc:APP1','IS_PosnWstgt2_perc:APP1','APS_PIntkMnfldSpBnk1_mbar:APP5','APS_PIntkMnfldSpBnk2_mbar:APP5','IS_PIntkMnfld1_mbar:APP1','IS_PIntkMnfld2_mbar:APP1','APS_NChrgrSpBnk1_rpm:APP5','APS_NChrgrSpBnk2_rpm:APP5','IS_NChrgr1_rpm:APP1','IS_NChrgr2_rpm:APP1','APS_WstgtSpNTurboCtrlBnk1_Perc:APP5','APS_WstgtSpNTurboCtrlBnk2_Perc:APP5','APS_WstgtSpNTurboCtrlDPartBnk1_perc:APP5','APS_WstgtSpNTurboCtrlDPartBnk2_perc:APP5','APS_WstgtSpNTurboCtrlIPartBnk1_perc:APP5','APS_WstgtSpNTurboCtrlIPartBnk2_perc:APP5','APS_WstgtSpNTurboCtrlPPartBnk1_perc:APP5','APS_WstgtSpNTurboCtrlPPartBnk2_perc:APP5','APS_MFlowAirCmpBnk1_kgph:APP5','APS_MFlowAirCmpBnk2_kgph:APP5','APS_MFlowAirCmpSpBnk1_kgph:APP5','APS_MFlowAirCmpSpBnk2_kgph:APP5','IS_NEng_rpm:APP1'];
+const ROLE_RX={barrel:/U_Gear|Barrel/i,gear:/Gear/i,cen:/CenPosn|GearCen|Cen/i,map:/CenPosn|FromMap|GearCen/i};
+
+/* map rows of GBX_UGearBarrel_mV_MapTab (top to bottom) and gear columns */
+const GEARS=[-1,0,1,2,3,4,5,6,7];
+const ROWS=[
+ {key:'upDis',label:'Upshift Disengaged',alt:'1 · Upshift Disengaged',S:1,dis:1,off:1,gears:[1,2,3,4,5,6]},
+ {key:'dnEng',label:'Downshift Engaged',alt:'2 · Engaged Upper',S:-1,dis:0,off:1,gears:[1,2,3,4,5,6]},
+ {key:'cen',label:'Centerline',alt:'3 · Engaged Center',gears:[]},
+ {key:'upEng',label:'Upshift Engaged',alt:'4 · Engaged Lower',S:1,dis:0,off:-1,gears:[2,3,4,5,6,7]},
+ {key:'dnDis',label:'Downshift Disengaged',alt:'5 · Downshift Disengaged',S:-1,dis:1,off:-1,gears:[2,3,4,5,6,7]}
+];
+const gcol=g=>GEARS.indexOf(g);
 
 /* ---------- name registry: ATLAS name (with or without :APPx) -> key ---------- */
-function makeRegistry(pairs){ // pairs: [fullName, key]
+function makeRegistry(pairs){
   const full=new Map(),base=new Map();
   for(const[n,k]of pairs){
     const lo=n.toLowerCase();full.set(lo,k);
@@ -694,10 +729,9 @@ function makeRegistry(pairs){ // pairs: [fullName, key]
   }
   return{full,base,names:pairs.map(p=>p[0])};
 }
-function resolve(reg,pattern,bank){
-  if(pattern&&typeof pattern==='object')pattern=pattern[bank]||pattern[1];
+function resolve(reg,pattern){
   if(!pattern)return null;
-  const n=String(pattern).replace(/\{b\}/g,bank).trim().toLowerCase();
+  const n=String(pattern).trim().toLowerCase();
   if(reg.full.has(n))return reg.full.get(n);
   const b=n.split(':')[0],s=reg.base.get(b);
   if(!s)return null;
@@ -705,18 +739,16 @@ function resolve(reg,pattern,bank){
   return null;
 }
 const baseName=n=>String(n||'').split(':')[0];
-/* candidates for a role: names matching the role's pattern */
-const ROLE_RX={neng:/NEng/i,air:/MFlowAir/i,nsp:/NChrgrSp|NTurbo\w*Sp/i,n:/NChrgr|NTurbo/i,wg:/WG_Posn|PosnSp|Wstgt/i,tot:/WstgtSpNTurboCtrl/i,p:/PPart/i,i:/IPart/i,d:/DPart/i,gear:/IdxGear|Gear/i,gshift:/GearShift|Shift/i,tqi:/TqShiftIntv|ShiftIntv|TqIntv/i};
+
 /* ---------- text export ---------- */
 function tsec(s){const p=s.trim().split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:+p[0];}
 function parseText(text,name){
-  const L=text.split(/\r?\n/);let start=0,names=null,units=null;
+  const L=text.split(/\r?\n/);let start=0,names=null;
   for(let k=0;k<Math.min(L.length,12);k++){
     const c=L[k].split('\t');
     if(/^\s*\d{1,2}:\d{2}/.test(c[0])&&c.length>2){start=k;break;}
     if(k===0)continue;
     if(c.slice(1).some(x=>/[A-Za-z_]\w*(:APP\d)?/.test(x)&&/_/.test(x)))names=c.slice(1).map(s=>s.trim());
-    else units=c.slice(1).map(s=>s.trim());
   }
   const t=[],cols=[];
   for(let k=start;k<L.length;k++){const c=L[k].split('\t');if(c.length<2||!c[0].trim())continue;
@@ -724,242 +756,233 @@ function parseText(text,name){
     for(let j=1;j<c.length;j++){(cols[j-1]||(cols[j-1]=[]));const v=c[j].trim();cols[j-1][i]=(v===''||v==='NaN')?NaN:parseFloat(v);}}
   const N=t.length;const C=cols.map(a=>{const r=new Float64Array(N);for(let i=0;i<N;i++){const v=a[i];r[i]=v===undefined?NaN:v;}return r;});
   for(let i=1;i<N;i++)if(t[i]<t[i-1])t[i]+=86400;
-  const d=[];for(let i=1;i<N;i++)d.push(t[i]-t[i-1]);d.sort((a,b)=>a-b);
   let how='names row';
-  if(!names){if(C.length===TEMPLATE_25.length){names=TEMPLATE_25.slice();how='no names: 25-column template';}else{names=C.map((_,j)=>'col'+(j+1));how='no names: columns';}}
+  if(!names){names=C.map((_,j)=>'col'+(j+1));how='no names row';}
   const reg=makeRegistry(names.map((n,j)=>[n,j]));
-  return{kind:'txt',name,how,reg,dt:(d.length?d[d.length>>1]:0.1)||0.1,t:Float64Array.from(t),len:N,
-    series:j=>C[j]||null,info:`${N} samples · ${C.length} channels · ${how}`};
-}
-
-/* ---------- frame: one run resolved to role arrays on a common time base ---------- */
-function makeFrame(src,patterns){
-  const pat=(role,bank)=>{const p=patterns[role];return p&&typeof p==='object'?(p[bank]||''):String(p||'').replace(/\{b\}/g,bank)};
-  const get=(role,bank)=>{const k=resolve(src.reg,pat(role,bank),bank);return k===null||k===undefined?null:src.series(k);};
-  const miss=[];
-  for(const[k,l,,opt,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const p=pat(k,b);if(!p)continue;if(get(k,b)===null)miss.push({role:k,label:l,bank:common?0:b,opt,name:baseName(p)});}
-  return{name:src.name,len:src.len,dt:src.dt,t:src.t,get,miss};
-}
-
-/* ---------- maps ---------- */
-function parseMap(text){
-  const rows=text.split(/\r?\n/).map(l=>l.split(/\t|;/).map(s=>s.trim().replace(',','.')).filter(s=>s!==''&&!isNaN(+s)).map(Number));
-  for(let k=0;k<rows.length-1;k++){const n=rows[k].length;if(n>=2&&rows[k+1].length===n+1){
-    const X=rows[k],Y=[],Z=[];for(let r=k+1;r<rows.length&&rows[r].length===n+1;r++){Y.push(rows[r][0]);Z.push(rows[r].slice(1));}
-    if(Y.length>=2)return{X,Y,Z};}}
-  return null;
-}
-function seg(A,v){v=Math.min(Math.max(v,A[0]),A[A.length-1]);let i=0;while(i<A.length-2&&v>A[i+1])i++;const w=(A[i+1]===A[i])?0:(v-A[i])/(A[i+1]-A[i]);return[i,w];}
-function lookup(M,n,a){const[j,wn]=seg(M.X,n),[i,wa]=seg(M.Y,a),Z=M.Z;
-  return Z[i][j]*(1-wa)*(1-wn)+Z[i][j+1]*(1-wa)*wn+Z[i+1][j]*wa*(1-wn)+Z[i+1][j+1]*wa*wn;}
-const isnan=x=>x!==x;
-function median(a){if(!a.length)return NaN;const s=Float64Array.from(a).sort();return s[s.length>>1];}
-
-/* ---------- gearshift exclusion ---------- */
-// Primary: gearbox channels. A sample is in a shift when GBX_StsGearShift != 0, GBX_StsTqShiftIntv != 0 (incl. 6 post-shift ramp),
-// or GBX_IdxGear is between gears (not a whole number) or changed since the previous sample. Margins gpre/gpost around that.
-// Fallback (runs without any gearbox channel, or when switched on): NEng drop and frozen turbo speed SP, margins pre/post.
-function shiftMask(fr,bank,o){
-  const N=fr.len,dt=fr.dt,m=new Uint8Array(N);
-  const markR=(i,pre,post)=>{for(let k=Math.max(0,i-pre);k<=Math.min(N-1,i+post);k++)m[k]=1;};
-  const ne=fr.get('neng',1),air=fr.get('air',bank),sp=fr.get('nsp',bank);
-  const ge=fr.get('gear',1),gs=fr.get('gshift',1),tq=fr.get('tqi',1);
-  const haveG=!!(ge||gs||tq);
-  let nGear=0,nUp=0,nFrz=0,gearTime=0;
-  if(o.gear&&haveG){
-    const pre=Math.round(o.gpre/dt),post=Math.round(o.gpost/dt);let prev=false;
-    for(let i=0;i<N;i++){
-      let c=false;
-      if(gs&&!isnan(gs[i])&&gs[i]!==0)c=true;
-      if(tq&&!isnan(tq[i])&&tq[i]!==0)c=true;
-      if(ge&&!isnan(ge[i])){if(Math.abs(ge[i]-Math.round(ge[i]))>0.01)c=true;else if(i>0&&!isnan(ge[i-1])&&Math.abs(ge[i]-ge[i-1])>0.01)c=true;}
-      if(c){gearTime++;if(!prev){nGear++;for(let k=Math.max(0,i-pre);k<i;k++)m[k]=1;}m[i]=1;}
-      else if(prev){for(let k=i;k<=Math.min(N-1,i-1+post);k++)m[k]=1;}
-      prev=c;
-    }
-  }
-  const fb=o.fallbackAlways||(o.fallback&&!(o.gear&&haveG));
-  const pre=Math.round(o.pre/dt),post=Math.round(o.post/dt);
-  if(fb&&ne&&air){const k=Math.max(1,Math.round(o.dropt/dt));let prev=false;
-    for(let i=0;i+k<N;i++){const c=(ne[i+k]-ne[i]<-o.drop)&&ne[i]>o.upn&&air[i]>o.upa;if(c){if(!prev)nUp++;markR(i,pre,post);}prev=c;}}
-  if(fb&&sp){const k=Math.max(2,Math.round(o.frzt/dt));let prev=false;
-    for(let i=k;i<N;i++){let lo=Infinity,hi=-Infinity,bad=false;for(let q=i-k+1;q<=i;q++){const v=sp[q];if(isnan(v)){bad=true;break;}if(v<lo)lo=v;if(v>hi)hi=v;}
-      const c=!bad&&hi-lo<o.frztol&&sp[i]>o.frzmin;if(c){for(let q=i-k+1;q<=i;q++)m[q]=1;markR(i,pre,post);if(!prev)nFrz++;}prev=c;}}
-  return{m,nGear,gearTime:gearTime*dt,nUp,nFrz,haveG,fb};
-}
-
-/* ---------- quasi-steady points ---------- */
-function analyse(fr,bank,base,F,X,checkBase){
-  checkBase=checkBase||base;
-  const ne=fr.get('neng',1),air=fr.get('air',bank),sp=fr.get('nsp',bank),n=fr.get('n',bank),wg=fr.get('wg',bank),
-        tot=fr.get('tot',bank),P=fr.get('p',bank),I=fr.get('i',bank),D=fr.get('d',bank);
-  const out={pts:[],nCand:0,nShift:0,ffdiff:[],nsp:[],iclamp:0};
-  const need=[['neng',ne],['air',air],['nsp',sp],['n',n],['wg',wg]].filter(x=>!x[1]).map(x=>x[0]);
-  if(need.length){out.err='missing: '+need.join(', ');return out;}
-  const sm=shiftMask(fr,bank,X);out.shift=sm;
-  const N=fr.len,k=Math.max(1,Math.round(F.dnwin/fr.dt));
-  for(let i=0;i<N;i++){
-    const pid=(P?P[i]:0)+(I?I[i]:0)+(D?D[i]:0);
-    if(I&&n[i]>F.nmin&&I[i]<=-F.imax)out.iclamp++;
-    if(tot&&checkBase&&ne[i]>3000&&n[i]>100000&&Math.abs(sp[i]-n[i])<1500&&(!D||Math.abs(D[i])<1)&&tot[i]<94&&tot[i]>6&&!isnan(tot[i]+pid+air[i]))
-      out.ffdiff.push(Math.abs(tot[i]-pid-lookup(checkBase,ne[i],air[i])));
-    if(i<k)continue;
-    const e=sp[i]-n[i],dn=(n[i]-n[i-k])/(k*fr.dt);
-    const ok=n[i]>F.nmin&&wg[i]>F.wgmin&&wg[i]<F.wgmax&&Math.abs(e)<F.emax&&Math.abs(dn)<F.dnmax&&ne[i]>F.neng&&!isnan(air[i])&&!isnan(wg[i])
-      &&(!tot||Math.abs(wg[i]-tot[i])<F.tot)&&(!I||Math.abs(I[i])<F.imax)&&(!D||Math.abs(D[i])<F.dmax)&&(!P||Math.abs(P[i])<F.pmax)&&!isnan(pid);
-    if(!ok)continue;out.nCand++;
-    if(sm.m[i]){out.nShift++;continue;}
-    out.nsp.push(sp[i]);
-    out.pts.push({ne:ne[i],air:air[i],res:base?wg[i]-lookup(base,ne[i],air[i]):NaN,pid,run:fr.name,dt:fr.dt});
-  }
-  return out;
-}
-/* one hit = HIT_S seconds of data, so hits and Min hits do not depend on the logging rate */
-const HIT_S=0.01;
-function accumulate(pts,M,mode){
-  const nx=M.X.length,S=M.Y.map(()=>new Array(nx).fill(0)),W=M.Y.map(()=>new Array(nx).fill(0)),Q=M.Y.map(()=>new Array(nx).fill(0));
-  for(const p of pts){const c=mode==='pid'?p.pid:p.res;if(isnan(c))continue;
-    const[j,wn]=seg(M.X,p.ne),[i,wa]=seg(M.Y,p.air),k=p.dt>0?Math.round(p.dt/HIT_S*1e12)/1e12:1;
-    for(const[a,b,w0]of[[i,j,(1-wa)*(1-wn)],[i,j+1,(1-wa)*wn],[i+1,j,wa*(1-wn)],[i+1,j+1,wa*wn]]){const w=w0*k;S[a][b]+=w*c;W[a][b]+=w;Q[a][b]+=w*c*c;}}
-  const C=S.map((r,a)=>r.map((s,b)=>W[a][b]>0?s/W[a][b]:NaN));
-  const SD=Q.map((r,a)=>r.map((q,b)=>W[a][b]>0?Math.sqrt(Math.max(0,q/W[a][b]-C[a][b]*C[a][b])):NaN));
-  return{C,W,SD};
-}
-/* one map for both banks: each bank's cell mean counts equally (a bank counts in a cell once it has >= 1 weighted hit);
-   hits add up; spread = pooled within-bank spread plus the spread between the bank means */
-function combineBanks(A,B){
-  const C=A.C.map((r,a)=>r.map((_,j)=>{const v=[];if(A.W[a][j]>=1)v.push(A.C[a][j]);if(B.W[a][j]>=1)v.push(B.C[a][j]);
-    if(!v.length){const w=A.W[a][j]+B.W[a][j];return w>0?(A.C[a][j]*A.W[a][j]+B.C[a][j]*B.W[a][j])/w||NaN:NaN}return v.reduce((x,y)=>x+y,0)/v.length}));
-  const W=A.W.map((r,a)=>r.map((w,j)=>w+B.W[a][j]));
-  const SD=C.map((r,a)=>r.map((m,j)=>{let s=0,n=0;for(const R of[A,B])if(R.W[a][j]>0&&!isnan(R.SD[a][j])){s+=R.W[a][j]*(R.SD[a][j]**2+(R.C[a][j]-m)**2);n+=R.W[a][j]}return n>0?Math.sqrt(s/n):NaN}));
-  const DIFF=C.map((r,a)=>r.map((_,j)=>A.W[a][j]>=1&&B.W[a][j]>=1?A.C[a][j]-B.C[a][j]:NaN));
-  return{C,W,SD,DIFF};
-}
-/* P+I+D for one map: average the two banks where both have data and agree within tol; other cells are left out */
-function combinePid(A,B,tol){
-  const C=A.C.map((r,a)=>r.map((_,j)=>{if(A.W[a][j]<1||B.W[a][j]<1)return NaN;const d=Math.abs(A.C[a][j]-B.C[a][j]);return d<=tol?(A.C[a][j]+B.C[a][j])/2:NaN}));
-  const FLAG=A.C.map((r,a)=>r.map((_,j)=>{const a1=A.W[a][j]>=1,b1=B.W[a][j]>=1;if(!a1&&!b1)return'';if(a1!==b1)return'one';return Math.abs(A.C[a][j]-B.C[a][j])>tol?'dis':''}));
-  const W=A.W.map((r,a)=>r.map((w,j)=>w+B.W[a][j]));
-  const SD=C.map((r,a)=>r.map((m,j)=>{if(isnan(m))return NaN;let s=0,n=0;for(const R of[A,B]){s+=R.W[a][j]*(R.SD[a][j]**2+(R.C[a][j]-m)**2);n+=R.W[a][j]}return Math.sqrt(s/n)}));
-  const DIFF=C.map((r,a)=>r.map((_,j)=>A.W[a][j]>=1&&B.W[a][j]>=1?A.C[a][j]-B.C[a][j]:NaN));
-  return{C,W,SD,DIFF,FLAG};
-}
-/* Gaussian 3x3 [1 2 1; 2 4 2; 1 2 1] on the final map values, every cell (as in the Fuel Matrix),
-   blended with the unsmoothed map by strength 0..1 */
-function smoothDelta(P,M,s){
-  if(!(s>0))return P;
-  const K=[[1,2,1],[2,4,2],[1,2,1]],nY=P.length,nX=P[0].length;
-  return P.map((r,y)=>r.map((c,x)=>{let ws=0,vs=0;
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||yy>=nY||xx<0||xx>=nX)continue;const w=K[dy+1][dx+1];ws+=w;vs+=w*P[yy][xx].v}
-    const v=c.v*(1-s)+(vs/ws)*s,d=v-M.Z[y][x];return{v,d:Math.abs(d)>1e-12?d:NaN}}));
-}
-function avgMap(A,B){
-  if(!A||!B)return A||B;
-  if(A.X.join()!==B.X.join()||A.Y.join()!==B.Y.join())return null;
-  return{X:A.X,Y:A.Y,Z:A.Z.map((r,a)=>r.map((v,j)=>(v+B.Z[a][j])/2))};
-}
-function propose(M,C,W,o){
-  return M.Z.map((r,a)=>r.map((z,b)=>{if(W[a][b]<o.hits||isnan(C[a][b]))return{v:z,d:NaN};
-    let d=o.gain*C[a][b];d=Math.max(-o.step,Math.min(o.step,d));return{v:z+d,d};}));
+  const T=Float64Array.from(t);
+  return{kind:'txt',name,how,reg,len:N,
+    raw:j=>C[j]?[T,C[j]]:null,
+    info:`${N.toLocaleString()} samples · ${C.length} channels · ${how}`};
 }
 
 /* ---------- .ssn2 source (uses Session from the Session Checker) ---------- */
-/* .ssn2 run: channels are put on one time grid at the logged rate of the channels used (setRate), hold last value */
 function ssn2Source(S,name,names){
   const pairs=[];
   for(const[id,g]of S.groups){const n=names.get(id);if(!n)continue;const app=g[0].app||'';pairs.push([n.includes(':')||!app?n:n+':'+app,id]);}
-  const reg=makeRegistry(pairs);
-  const t0=S.info.start,t1=S.info.end;
-  const src={kind:'ssn2',name,reg,session:S,dt:0.1,t:new Float64Array(0),len:0,rate:0,info:''};
-  const raw=new Map(),cache=new Map();
-  const read=id=>{if(!raw.has(id))raw.set(id,S.read(id));return raw.get(id)};
-  /* logged rate of a channel: median time step of its samples */
-  src.loggedHz=id=>{const[T]=read(id);if(T.length<3)return 0;const d=[];for(let i=1;i<T.length;i++){const x=T[i]-T[i-1];if(x>0)d.push(x)}if(!d.length)return 0;d.sort((a,b)=>a-b);return 1e9/d[d.length>>1]};
-  src.setRate=hz=>{hz=Math.max(1,Math.min(1000,Math.round(hz)||10));if(hz===src.rate)return;src.rate=hz;src.dt=1/hz;
-    const N=Math.max(0,Math.floor((t1-t0)/1e9*hz));src.len=N;src.t=new Float64Array(N);for(let i=0;i<N;i++)src.t[i]=t0/1e9+i*src.dt;cache.clear();
-    src.info=`${S.info.identifier} · ${pairs.length.toLocaleString()} named parameters · ${hz} Hz`};
-  src.series=id=>{if(cache.has(id))return cache.get(id);const[T,V]=read(id);if(!T.length){cache.set(id,null);return null}
-    const N=src.len,dt=src.dt,r=new Float64Array(N);let j=0;
-    for(let i=0;i<N;i++){const tn=t0+i*dt*1e9;while(j+1<T.length&&T[j+1]<=tn)j++;r[i]=T[j]<=tn?V[j]:NaN}
-    cache.set(id,r);return r};
-  src.setRate(10);
-  return src;
+  const reg=makeRegistry(pairs),cache=new Map();
+  return{kind:'ssn2',name,reg,session:S,
+    raw:id=>{if(cache.has(id))return cache.get(id);const[T,V]=S.read(id);let r=null;
+      if(T.length){const t=new Float64Array(T.length);for(let i=0;i<T.length;i++)t[i]=T[i]/1e9;r=[t,V]}
+      cache.set(id,r);return r},
+    info:`${S.info.identifier} · ${pairs.length.toLocaleString()} named parameters`};
 }
 /* ATLAS names library (same format as the Session Checker): entries [name, desc, conv, app, mask, shift, channelNames] */
 const skey=(app,mask,shift,ch)=>(app||'')+'|'+((Number(mask)>>>0))+'|'+(Number(shift)||0)+'|'+ch;
-/* names of the channels of session S, as the Session Checker 2.4.4 finds them.
-   src[i]: where entry i comes from: 't:<software>' the team library file of exactly that software, 't~<software>' a team file of the
-   same software number, 'u<n>' a names file imported in the Session Checker (sw[n]: the software it was harvested from, if known),
-   'u?' imported there before that was recorded, 'f' a file imported here. Different builds can use the same channel for different
-   parameters, so for each software the names come first from what is exactly that software, then from single other files by how
-   many channels they match, then from names of mixed origin. A channel matched equally by two names is left unnamed. */
-function structNames(S,entries,ids,src,sw){
-  src=src||entries.map(()=>['u?']);sw=sw||[];
-  const idx=new Map();entries.forEach((e,i)=>{const m=new Map();for(const ch of e[6]||[])m.set(ch,(m.get(ch)||0)+1);for(const[ch,n]of m){const k=skey(e[3],e[4],e[5],ch);let l=idx.get(k);if(!l)idx.set(k,l=[]);l.push([i,n])}});
-  const out=new Map(),best=new Map(),cover=new Map();
+function structNames(S,entries,ids){
+  const idx=new Map();entries.forEach((e,i)=>{for(const ch of e[6]||[]){const k=skey(e[3],e[4],e[5],ch);let l=idx.get(k);if(!l)idx.set(k,l=[]);l.push(i)}});
+  const out=new Map();
   for(const[id,g]of S.groups){
     const cnt=new Map();
-    for(const p of g){const mine=new Map();for(const ch of p.all||p.chs){const c=S.channels.get(ch);if(c&&c.name)mine.set(c.name,(mine.get(c.name)||0)+1)}
-      for(const[nm,k]of mine)for(const[i,n]of idx.get(skey(p.app,p.mask,p.shift,nm))||[]){if(entries[i][2]&&p.conv&&entries[i][2]!==p.conv)continue;cnt.set(i,(cnt.get(i)||0)+Math.min(k,n))}}
-    if(!cnt.size)continue;
-    const mx=Math.max(...cnt.values()),b=[...cnt].filter(([,v])=>v===mx).map(([i])=>i);best.set(id,b);
-    const cs=g[0].cs;let cv=cover.get(cs);if(!cv)cover.set(cs,cv=new Map());for(const k of new Set(b.flatMap(i=>src[i])))cv.set(k,(cv.get(k)||0)+1);
-  }
-  const pri=k=>k==='u?'?1e9:k==='f'?1.5e9:k[0]==='u'?-Number(k.slice(1)):k[0]==='t'?2e9:3e9;
-  const tier=(k,ident)=>k==='u?'||k==='f'?2:k==='t:'+ident?0:k[0]==='u'&&(sw[+k.slice(1)]||[]).includes(ident)?0:1;
-  const rank=new Map();
-  for(const[cs,cv]of cover){const ident=(S.configs&&S.configs.get(cs))||'';rank.set(cs,new Map([...cv].sort((x,y)=>tier(x[0],ident)-tier(y[0],ident)||y[1]-x[1]||pri(x[0])-pri(y[0])).map(([k],j)=>[k,j])))}
-  for(const[id,g]of S.groups){
-    const b=best.get(id);
-    if(b){const R=rank.get(g[0].cs),r=i=>Math.min(...src[i].map(k=>R.get(k)??1e9)),r0=Math.min(...b.map(r)),pick=b.filter(i=>r(i)===r0);
-      if(new Set(pick.map(i=>entries[i][0])).size===1){out.set(id,entries[pick[0]][0]);continue}}
+    for(const p of g)for(const ch of p.chs){const c=S.channels.get(ch);if(!c||!c.name)continue;
+      for(const i of idx.get(skey(p.app,p.mask,p.shift,c.name))||[]){if(entries[i][2]&&p.conv&&entries[i][2]!==p.conv)continue;cnt.set(i,(cnt.get(i)||0)+1)}}
+    if(cnt.size){const mx=Math.max(...cnt.values()),best=[...cnt].filter(([,v])=>v===mx).map(([i])=>i);
+      if(new Set(best.map(i=>entries[i][0])).size===1){out.set(id,entries[best[0]][0]);continue;}}
     if(ids&&ids[id])out.set(id,ids[id]);
   }
   return out;
 }
-if(typeof module!=='undefined')module.exports={smoothDelta,combinePid,avgMap,combineBanks,baseName,ROLE_RX,shiftMask,ROLE_DEFS,TEMPLATE_25,makeRegistry,resolve,parseText,makeFrame,parseMap,lookup,analyse,accumulate,propose,median,ssn2Source,structNames};
+
+/* ---------- frame: one run resolved to its role channels (raw samples, own time base) ---------- */
+function makeFrame(src,roles){
+  const get=role=>{const k=resolve(src.reg,roles[role]||'');return k===null||k===undefined?null:src.raw(k)};
+  const miss=[];
+  for(const[k,l,,opt]of ROLE_DEFS){const p=roles[k];if(!p)continue;if(resolve(src.reg,p)===null)miss.push({role:k,label:l,opt,name:baseName(p)});}
+  return{name:src.name,get,miss};
+}
+
+/* ---------- base map: 5 rows x 9 gears (-1..7), with or without axes / row numbers ---------- */
+function parseBarrelMap(text){
+  const rows=[];
+  for(const line of String(text||'').split(/\r?\n/)){
+    const nums=line.split(/\t|;|\s+/).map(s=>s.trim().replace(',','.')).filter(s=>s!==''&&!isNaN(+s)).map(Number);
+    if(nums.length)rows.push(nums);
+  }
+  const isAxis=r=>(r.length===9&&r.every((v,i)=>v===GEARS[i]));
+  const out=[];
+  for(let r of rows){
+    if(isAxis(r))continue;
+    if(r.length===10&&Number.isInteger(r[0])&&r[0]>=1&&r[0]<=5)r=r.slice(1);
+    if(r.length===9)out.push(r);
+  }
+  return out.length===5?out:null;
+}
+
+/* ---------- helpers ---------- */
+const isnan=x=>x!==x;
+function median(a){if(!a.length)return NaN;const s=Float64Array.from(a).sort();return s[s.length>>1];}
+function meanSd(a){if(!a.length)return[NaN,NaN];let m=0;for(const x of a)m+=x;m/=a.length;let q=0;for(const x of a)q+=(x-m)*(x-m);return[m,Math.sqrt(q/a.length)];}
+/* value of a slow channel (t,v) at time x: last sample at or before x */
+function holdAt(t,v,x,j){while(j+1<t.length&&t[j+1]<=x)j++;return j;}
+
+/* ECU centreline per gear from one run: median of the centreline channel while the gear channel shows that gear */
+/* centreline of each gear from an ECU channel that shows the current gear's value (median while in that gear), gears -1..7 */
+function gearCentres(fr,role,P){
+  const G=fr.get('gear'),C=fr.get(role);if(!G||!C)return null;
+  const[tg,vg]=G,[tc,vc]=C,acc={};let j=0;
+  for(let i=0;i<tc.length;i++){
+    j=holdAt(tg,vg,tc[i],j);if(tg[j]>tc[i])continue;
+    const g=vg[j],c=vc[i];if(isnan(g)||isnan(c)||c<=100)continue;
+    const n=Math.round(g);if(Math.abs(g-n)>=P.gearTol||n<-1||n>7)continue;
+    (acc[n]||(acc[n]=[])).push(c);
+  }
+  const out={};for(const g in acc)out[g]=median(acc[g]);
+  return out;
+}
+/* base map row 3 against the ECU: map centreline (FromMap) and learned centreline (Corrd) of each run */
+function checkCentres(base,runs){
+  const K={any:false,anyEcu:false,map:{},ecu:{},adap:{},mapBad:[],runsBad:{},disagree:[],ecuDiff:[],adapGears:[]};
+  for(const g of GEARS){
+    const j=gcol(g),mv=[],ev=[],av=[];
+    for(const r of runs){
+      const m=r.emap&&r.emap[g],e=r.ecu&&r.ecu[g];
+      if(m>0){mv.push(m);K.any=true;if(base&&Math.abs(m-base[2][j])>=0.5)(K.runsBad[r.name]||(K.runsBad[r.name]=[])).push(g);}
+      if(e>0){ev.push(e);K.anyEcu=true;}
+      if(m>0&&e>0)av.push(e-m);
+    }
+    K.map[g]=mv.length?median(mv):NaN;K.ecu[g]=ev.length?median(ev):NaN;K.adap[g]=av.length?median(av):NaN;
+    if(mv.length&&Math.max(...mv)-Math.min(...mv)>=0.5)K.disagree.push(g);
+    if(base&&mv.length&&mv.some(m=>Math.abs(m-base[2][j])>=0.5))K.mapBad.push(g);
+    if(base&&ev.length&&Math.abs(K.ecu[g]-base[2][j])>=0.5)K.ecuDiff.push(g);
+    if(av.length&&Math.abs(K.adap[g])>=0.5)K.adapGears.push(g);
+  }
+  return K;
+}
+
+/* ---------- event detection for one cell in one run ----------
+   Same logic as the ATLAS functions F_GBX_<Row><gear>:
+   Disengaged: event opens when the barrel leaves the engaged band of gear g toward gear m,
+               counts when it passes mid-travel, discarded if it falls back; edge = furthest point
+               of the still preload plateau (moved < plateau limit within the look-back, for >= min time).
+   Engaged:    event opens when the barrel crosses mid-travel from gear m toward gear g,
+               counts when it reaches the engaged band, discarded if it goes back; edge = point of the
+               dog-to-dog stall nearest gear g (moved < stall limit within the look-back, for >= min time). */
+function detect(t,v,row,Cn,Cm,A){
+  const S=row.S,dis=row.dis,half=Math.abs(Cm-Cn)/2,EB=A.band,win=A.win/1000;
+  const lim=dis?A.still:A.stall,tmin=(dis?A.dwell:A.tstall)/1000;
+  const ev=[];let open=false,valid=false,runT=0,runE=0,evE=0,i0=0,dVp=0,j=0;
+  for(let i=0;i<t.length;i++){
+    const x=v[i];if(isnan(x))continue;
+    while(j+1<i&&t[j+1]<=t[i]-win)j++;
+    const vold=isnan(v[j])?x:v[j],still=Math.abs(x-vold)<lim;
+    let dt=i>0?t[i]-t[i-1]:0;if(!(dt>0)||dt>0.05)dt=0;
+    const dV=x-Cn;let start,done,abort;
+    if(dis){start=Math.abs(dVp)<EB&&S*dV>EB&&S*dV<half;done=S*dV>=half;abort=S*dV<=EB;}
+    else{const u=-S*dV,up=-S*dVp;start=up>=half&&u<half;done=u<=EB;abort=u>=half;}
+    if(!open&&start){open=true;valid=false;runT=0;runE=-S*1e5;evE=-S*1e5;i0=i;}
+    if(open){
+      if(done){if(valid)ev.push({edge:evE,i0,i1:i,t0:t[i0]});open=false;}
+      else if(abort)open=false;
+      else if(still){runT+=dt;if(S*dV>S*runE)runE=dV;if(runT>=tmin-1e-9){valid=true;if(S*runE>S*evE)evE=runE;}}
+      else{runT=0;runE=-S*1e5;}
+    }
+    dVp=dV;
+  }
+  return{ev,half};
+}
+
+/* ---------- learn: all runs, all cells ---------- */
+function learn(runs,roles,base,P,A){
+  const res={runs:[],cells:{},centre:{}};
+  const cenAll={};
+  for(const r of runs){
+    const fr=makeFrame(r.src,roles),B=fr.get('barrel');
+    const info={name:r.file,err:null,dur:0,hz:0,cenSrc:'',centres:{},counts:{}};
+    if(!B){info.err='barrel channel not found';res.runs.push(info);continue;}
+    const[t,v]=B;info.dur=t.length?t[t.length-1]-t[0]:0;
+    {const d=[];for(let i=1;i<Math.min(t.length,20000);i++){const x=t[i]-t[i-1];if(x>0)d.push(x)}info.hz=d.length?1/median(d):0;}
+    const ecu=gearCentres(fr,'cen',P)||{},emap=gearCentres(fr,'map',P)||{},C={},n={ecu:0,map:0,base:0};
+    for(let g=1;g<=7;g++){
+      if(ecu[g]>0){C[g]=ecu[g];n.ecu++;}
+      else if(emap[g]>0){C[g]=emap[g];n.map++;}
+      else if(base){C[g]=base[2][gcol(g)];n.base++;}
+    }
+    for(const g of GEARS)if(ecu[g]>0)(cenAll[g]||(cenAll[g]=[])).push(ecu[g]);
+    info.cenSrc=[n.ecu&&'ECU learned',n.map&&'ECU map',n.base&&'base map'].filter(Boolean).join(' + ')||'none';
+    info.centres=C;info.ecu=ecu;info.emap=emap;
+    for(const row of ROWS)for(const g of row.gears){
+      const m=g+row.off,k=row.key+g;if(!(C[g]>0&&C[m]>0)){info.counts[k]=0;continue;}
+      const{ev}=detect(t,v,row,C[g],C[m],A);info.counts[k]=ev.length;
+      const cell=res.cells[k]||(res.cells[k]={row,g,m,ev:[],Cn:[],Cm:[]});
+      for(const e of ev)cell.ev.push({...e,run:res.runs.length,Cn:C[g]});
+      cell.Cn.push(C[g]);cell.Cm.push(C[m]);
+    }
+    res.runs.push(info);r._tv=[t,v];
+  }
+  for(const g of GEARS)res.centre[g]=cenAll[g]&&cenAll[g].length?median(cenAll[g]):NaN;
+  for(const k in res.cells)finishCell(res.cells[k],P,A);
+  return res;
+}
+/* threshold of one cell from its pooled edges */
+function finishCell(c,P,A){
+  const row=c.row,S=row.S,edges=c.ev.map(e=>e.edge);
+  c.n=edges.length;[c.mean,c.sd]=meanSd(edges);
+  c.cn=median(c.Cn);c.cm=median(c.Cm);c.half=Math.abs(c.cm-c.cn)/2;
+  c.thr=NaN;c.why='';
+  if(c.n<P.nmin){c.why=c.n?`${c.n} event${c.n>1?'s':''}, below min events (${P.nmin})`:'no events';return;}
+  const sig=Math.max(isnan(c.sd)?0:c.sd,P.sigmin);
+  let mar=row.dis?P.fdis/100*(c.half-S*c.mean):P.feng/100*Math.abs(c.mean);
+  if(mar<P.k*sig)mar=P.k*sig;
+  const rel=c.mean+S*mar;
+  if(row.dis&&S*rel>=c.half){c.why='would be past mid-travel';return;}
+  if(!row.dis&&Math.abs(rel)<=A.band){c.why='would be inside the engaged band';return;}
+  c.rel=rel;c.mar=mar;c.thr=c.cn+rel;
+}
+/* new map: learned cells replace the base value; the rest keeps the base value */
+function buildMap(base,res,P){
+  const M=base.map(r=>r.slice()),F=base.map(r=>r.map(()=>''));
+  for(const row of ROWS){const ri=ROWS.indexOf(row);
+    if(row.key==='cen'){if(P.cenFromEcu)for(const g of GEARS){const c=res.centre[g];if(c>0){const j=gcol(g);if(Math.abs(c-base[ri][j])>=0.5){M[ri][j]=c;F[ri][j]='chg'}}}continue;}
+    for(const g of row.gears){const c=res.cells[row.key+g],j=gcol(g);
+      if(c&&!isnan(c.thr)){M[ri][j]=c.thr;F[ri][j]='chg';}else F[ri][j]='nodata';}
+  }
+  return{M,F};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={ROLE_DEFS,ROWS,GEARS,gcol,makeRegistry,resolve,parseText,makeFrame,parseBarrelMap,gearCentres,checkCentres,detect,learn,finishCell,buildMap,median,meanSd};
+
 </script>
-<script>/* ===== WG Pre-Control Optimiser UI ===== */
+<script>
+/* ===== Gearbox Barrel Learner UI ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tick=()=>new Promise(r=>setTimeout(r));
 function status(t,kind){const m=$('#statusMini');m.className=kind||'';$('#statusMiniText').textContent=t||''}
-const KEY='wgff.v9';
-const DEF_F={nmin:80000,emax:2000,dnmax:10000,dnwin:0.5,imax:14.8,dmax:2,pmax:2,wgmin:5.5,wgmax:94.5,neng:2000,tot:0.1};
-const DEF_X={gear:true,gpre:0.1,gpost:0.3};
-/* fallback for runs without gearbox channels (text exports): NEng drop + flat turbo speed SP, fixed settings */
-const FALLBACK={fallback:true,fallbackAlways:false,drop:700,dropt:0.2,upn:5500,upa:550,frztol:30,frzt:0.3,frzmin:100000,pre:0.2,post:1.3};
-const DEF_C={mode:'res',gain:1,hits:10,step:3,dec:2,combine:true,bankTol:1,smooth:0.5};
-const defRoles=()=>Object.fromEntries(ROLE_DEFS.map(([k,,d,,common])=>[k,common?{1:d}:{1:d.replace(/\{b\}/g,1),2:d.replace(/\{b\}/g,2)}]));
-let cfg={manual:{},roles:defRoles(),F:{...DEF_F},X:{...DEF_X},C:{...DEF_C},maps:{1:'',2:''},link:true};
-/* nothing is kept between page loads: every start is clean (old saved state from earlier versions is removed) */
-try{for(const k of Object.keys(localStorage))if(/^wgff\.v\d+$/.test(k))localStorage.removeItem(k)}catch{}
-const persist=()=>{};
-const st={runs:[],use:{},mapBank:1,bank:1,view:'prop',res:null,names:{entries:[],src:[],sw:[],ids:{},sources:[]},team:{state:'off',note:''}};
-const map=b=>parseMap(cfg.maps[b===2&&cfg.link?1:b]||'');
+const DEF_P={fdis:50,feng:22,nmin:2,k:3,dec:0,cenFromEcu:false,sigmin:5,gearTol:0.1};
+const DEF_A={win:6,still:10,dwell:5,stall:40,tstall:4,band:60};
+const defRoles=()=>Object.fromEntries(ROLE_DEFS.map(([k,,d])=>[k,d]));
+let cfg={roles:defRoles(),P:{...DEF_P},A:{...DEF_A},map:''};
+/* nothing is kept between page loads: every start is clean */
+const st={runs:[],use:{},view:'values',res:null,out:null,sel:null,names:{entries:[],ids:{},sources:[]},team:{state:'off',note:''}};
+const base=()=>parseBarrelMap(cfg.map);
+const stem=f=>f.replace(/\.(ssn2|txt|tsv|csv)$/i,'');
 
-/* ---------- ATLAS names ---------- */
+/* ---------- ATLAS names (same library and storage as the other tools) ---------- */
 function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open('ssn2check',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function idbGet(k){const db=await idbOpen();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 const ekey=e=>[e[0],e[3],e[2],e[4],e[5],(e[6]||[]).join(',')].join('|');
-let NAMEKEYS=null,NAMEKEYS_OF=null;
-function addNames(entries,ids,label,srcOf=()=>['f']){
-  if(NAMEKEYS_OF!==st.names){NAMEKEYS=new Map(st.names.entries.map((e,i)=>[ekey(e),i]));NAMEKEYS_OF=st.names}let n=0;
-  for(const e of entries||[]){if(!e||!(e[6]||[]).length)continue;const k=ekey(e),s=srcOf(e);
-    if(NAMEKEYS.has(k)){const l=st.names.src[NAMEKEYS.get(k)];for(const x of s)if(!l.includes(x))l.push(x);continue}
-    NAMEKEYS.set(k,st.names.entries.length);st.names.entries.push(e.slice(0,7));st.names.src.push(s.slice());n++}
+function addNames(entries,ids,label){
+  const have=new Set(st.names.entries.map(ekey));let n=0;
+  for(const e of entries||[]){const k=ekey(e);if(!have.has(k)){have.add(k);st.names.entries.push(e);n++}}
   for(const[id,nm]of Object.entries(ids||{}))if(!st.names.ids[id]){st.names.ids[id]=nm;n++}
-  if(n&&label&&!st.names.sources.includes(label))st.names.sources.push(label);return n}
-/* names files imported in the Session Checker in this browser, with the import each name came from */
-function fromChecker(v){if(!v)return;const sw=(v.srcs||[]).map(x=>x.sw||[]),base=st.names.sw.length;st.names.sw.push(...sw);
-  addNames(v.entries,v.ids,'Session Checker (this browser)',e=>Array.isArray(e[7])&&e[7].length?e[7].map(j=>j<0||j>=sw.length?'u?':'u'+(base+j)):['u?'])}
+  if(n&&label&&!st.names.sources.includes(label))st.names.sources.push(label);
+  return n;
+}
 async function loadLocalNames(){
-  try{fromChecker(await idbGet('atlasNames'))}catch{}
-  try{fromChecker(JSON.parse(localStorage.getItem('ssn2check.v1.atlas')||'null'))}catch{}
+  try{const v=await idbGet('atlasNames');if(v)addNames(v.entries,v.ids,'Session Checker (this browser)')}catch{}
+  try{const v=JSON.parse(localStorage.getItem('ssn2check.v1.atlas')||'null');if(v)addNames(v.entries,v.ids,'Session Checker (this browser)')}catch{}
 }
 const calCfg=()=>{try{return JSON.parse(localStorage.getItem('hmsg.cal.cfg')||'null')||{}}catch{return{}}};
 function teamCfg(){try{const c=JSON.parse(localStorage.getItem('sc_team_repo')||'null');if(c&&c.owner&&c.repo)return{branch:'',...c}}catch{}const k=calCfg();return{owner:k.owner||'CH-HMSG',repo:k.repo||'HMSG-LMDh-Cal-Library',branch:''}}
-const teamToken=()=>{try{return calCfg().token||localStorage.getItem('gh_pat')||localStorage.getItem('wgff.token')||''}catch{return''}};
+const teamToken=()=>{try{return calCfg().token||localStorage.getItem('gh_pat')||localStorage.getItem('wgff.token')||localStorage.getItem('gbl.token')||''}catch{return''}};
 async function gh(path){
   const r=await fetch('https://api.github.com'+path,{cache:'no-store',headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+teamToken(),'X-GitHub-Api-Version':'2022-11-28'}});
   if(!r.ok){let m='';try{m=(await r.json()).message||''}catch{}const e=new Error(m||('HTTP '+r.status));e.status=r.status;throw e}
@@ -967,41 +990,25 @@ async function gh(path){
 }
 const gunzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const b64dec=s=>Uint8Array.from(atob(String(s).replace(/\s/g,'')),c=>c.charCodeAt(0));
-/* team library: index.json is read once; for each opened run only the files of its own software are read
-   (exactly that software, else the newest file of the same software number), as the Session Checker does */
-const TEAM={idx:null,tree:null,blob:null,files:new Map(),loaded:new Map(),q:Promise.resolve(0)};
-const swIds=S=>[...((S&&S.configs)||new Map()).values()].filter(id=>/;[0-9A-F]{4}:/i.test(id));
 async function loadTeamNames(){
   if(!teamToken()){st.team={state:'off',note:'No GitHub token on this site.'};renderNames();return}
   const c=teamCfg(),rp=p=>`/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${p}`;
   st.team={state:'busy',note:'Reading the team library …'};renderNames();
-  try{const r=await gh(rp(''));const br=c.branch||r.default_branch||'main';
+  try{
+    const r=await gh(rp(''));const br=c.branch||r.default_branch||'main';
     const head=(await gh(rp('/git/ref/heads/'+encodeURIComponent(br)))).object.sha;
     const cm=await gh(rp('/git/commits/'+head)),root=await gh(rp('/git/trees/'+cm.tree.sha));
     const dir=(root.tree||[]).find(x=>x.type==='tree'&&x.path==='session-checker');if(!dir)throw new Error('no session-checker folder');
     const t=await gh(rp('/git/trees/'+dir.sha+'?recursive=1')),tree=new Map(t.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
     const isha=tree.get('atlas-names/index.json');if(!isha)throw new Error('no atlas-names/index.json');
     const blob=async sha=>b64dec((await gh(rp('/git/blobs/'+sha))).content);
-    const idx=JSON.parse(new TextDecoder().decode(await blob(isha)));
-    Object.assign(TEAM,{idx,tree,blob,loaded:new Map()});
-    st.team={state:'ok',note:`${c.owner}/${c.repo}: ${Object.keys(idx.software||{}).length} software`};
+    const idx=JSON.parse(new TextDecoder().decode(await blob(isha)));let sw=0;
+    for(const[,ent]of Object.entries(idx.software||{})){const sha=tree.get(ent.file);if(!sha)continue;
+      const d=JSON.parse(new TextDecoder().decode(await gunzip(await blob(sha))));addNames(d.entries,null,'Team library');sw++;}
+    st.team={state:'ok',note:`${c.owner}/${c.repo}: ${sw} software`};
   }catch(e){st.team={state:'err',note:(e.status===401?'Token refused':e.status===404?'Library not found or no access':'Could not read the team library')+': '+e.message}}
-  renderNames();await teamFilesFor();renderNames();relink();
+  renderNames();relink();
 }
-function teamFilesFor(){return TEAM.q=TEAM.q.then(async()=>{
-  if(st.team.state!=='ok'||!TEAM.idx)return 0;const sw=TEAM.idx.software||{};let n=0;
-  const newest=f=>Object.entries(sw).filter(([k])=>f(k)).sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date)))[0];
-  for(const r of st.runs)for(const ident of swIds(r.S)){
-    if(TEAM.loaded.has(ident))continue;
-    let ent=sw[ident];const exact=!!ent;if(!ent){const pre=ident.split('_')[0],a=newest(k=>k.split('_')[0]===pre);if(a)ent=a[1]}
-    TEAM.loaded.set(ident,ent?ent.file:'');if(!ent)continue;const sha=TEAM.tree.get(ent.file);if(!sha)continue;
-    try{let d=TEAM.files.get(sha);if(!d){d=JSON.parse(new TextDecoder().decode(await gunzip(await TEAM.blob(sha))));TEAM.files.set(sha,d)}
-      addNames(d.entries,null,'Team library',()=>[(exact?'t:':'t~')+ident]);n++}catch(e){console.warn('names file',ent.file,e)}
-  }
-  return n})}
-const namesFor=S=>structNames(S,st.names.entries,st.names.ids,st.names.src,st.names.sw);
-/* runs whose software files are not read yet: read them, then name the runs again */
-function teamCheck(){if(st.team.state==='ok'&&st.runs.some(r=>swIds(r.S).some(i=>!TEAM.loaded.has(i))))teamFilesFor().then(n=>{if(n){renderNames();relink()}})}
 async function importBackup(f){
   try{const d=JSON.parse(await f.text());const a=d.atlas||d;if(!a.entries&&!a.ids)throw new Error('no ATLAS names in this file');
     addNames(a.entries,a.ids,'Imported file');renderNames();relink();}
@@ -1026,241 +1033,299 @@ async function addFiles(list){
       st.use[f.name]=true;
     }catch(e){status(`Could not open ${f.name}: ${e.message}`,'err');return}
   }
-  relink();ready();
+  if(st.res)st.stale=true;relink();ready();
 }
 function relink(){
-  for(const r of st.runs)if(r.S){const names=namesFor(r.S);r.src=ssn2Source(r.S,r.file,names)}
-  autoPick();persist();renderRuns();renderRoles();teamCheck();
+  for(const r of st.runs)if(r.S){const names=structNames(r.S,st.names.entries,st.names.ids);r.src=ssn2Source(r.S,r.file,names)}
+  renderRuns();renderRoles();
 }
 function renderRuns(){
   $('#runList').innerHTML=st.runs.length?st.runs.map((r,k)=>{const fr=makeFrame(r.src,cfg.roles),req=fr.miss.filter(m=>!m.opt),opt=fr.miss.filter(m=>m.opt);
-    const s=req.length?'Missing: '+req.map(m=>m.name).join(', '):opt.length?'Not in this run: '+opt.map(m=>m.name).join(', '):'All channels found';
-    return`<div class="runrow" title="${esc(r.src.info+'\n'+s)}"><span class="dot ${req.length?'err':opt.length?'busy':'ok'}"></span><b>${esc(r.file.replace(/\.(ssn2|txt|tsv|csv)$/i,''))}</b><span class="k">${r.src.kind==='ssn2'?'ssn2':'txt'}</span><span class="i">${esc(s)}</span><button class="ghost" data-rm="${k}">Remove</button></div>`}).join('')
+    const mr=new Set(opt.map(m=>m.role)),fb=mr.has('gear')||(mr.has('cen')&&mr.has('map'))?'the base map':mr.has('cen')?'the ECU map':'';
+    const s=req.length?'Missing: '+req.map(m=>m.name).join(', '):opt.length?'Not in this run: '+opt.map(m=>m.name).join(', ')+(fb?' · centreline from '+fb:''):'All channels found';
+    return`<div class="runrow" title="${esc(r.src.info+'\n'+s)}"><span class="dot ${req.length?'err':opt.length?'busy':'ok'}"></span><b>${esc(stem(r.file))}</b><span class="k">${r.src.kind==='ssn2'?'ssn2':'txt'}</span><span class="i">${esc(s)}</span><button class="ghost" data-rm="${k}">Remove</button></div>`}).join('')
     :'<button class="bigopen" id="bigOpen">Open runs…<small>.ssn2 sessions or ATLAS text exports · or drop files anywhere</small></button>';
   $('#btnOpen').hidden=!st.runs.length;if($('#bigOpen'))$('#bigOpen').onclick=()=>$('#files').click();
-  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const r=st.runs.splice(+b.dataset.rm,1)[0];delete st.use[r.file];autoPick();persist();renderRuns();renderRoles();ready()});
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const r=st.runs.splice(+b.dataset.rm,1)[0];delete st.use[r.file];if(st.res)st.stale=true;renderRuns();renderRoles();ready()});
 }
 function allNames(){const s=new Set();for(const r of st.runs)for(const n of r.src.reg.names)s.add(n);return[...s]}
 function displayOf(names){const cnt=new Map();for(const n of names){const b=baseName(n).toLowerCase();cnt.set(b,(cnt.get(b)||0)+1)}return n=>cnt.get(baseName(n).toLowerCase())>1?n:baseName(n)}
-function found(k,b){if(!st.runs.length)return null;let ok=0;for(const r of st.runs)if(resolve(r.src.reg,cfg.roles[k][b],b)!==null)ok++;return ok}
-function autoPick(){ // airflow: the MFlowAirCyl channel of each bank, unless picked by hand
-  const names=allNames();
-  for(const b of[1,2]){if(cfg.manual['air'+b])continue;
-    const bk=new RegExp(`(Bnk${b}|[^0-9]${b})(_|$)`,'i'),c=names.filter(n=>/MFlowAirCyl/i.test(n)&&bk.test(baseName(n)));
-    cfg.roles.air[b]=new Set(c.map(baseName)).size===1?c[0]:defRoles().air[b];}
-}
+function found(k){if(!st.runs.length)return null;let ok=0;for(const r of st.runs)if(resolve(r.src.reg,cfg.roles[k])!==null)ok++;return ok}
 function renderRoles(){
   const names=allNames(),disp=displayOf(names);
   $('#names').innerHTML=names.map(n=>`<option value="${esc(disp(n))}">`).join('');
-  const sel=(k,b,opt)=>{
-    const cur=cfg.roles[k][b]||'',rx=ROLE_RX[k],bk=new RegExp(`(Bnk${b}|[^0-9]${b})_`,'i');
-    let cand=names.filter(n=>rx.test(n));cand.sort((x,y)=>(bk.test(y)-bk.test(x))||baseName(x).localeCompare(baseName(y)));cand=cand.slice(0,150);
-    const curFull=names.find(n=>resolve(makeRegistry([[n,1]]),cur,b)!==null);
+  const sel=(k,opt)=>{
+    const cur=cfg.roles[k]||'',rx=ROLE_RX[k];
+    let cand=names.filter(n=>rx.test(n));cand.sort((x,y)=>baseName(x).localeCompare(baseName(y)));cand=cand.slice(0,150);
+    const curFull=names.find(n=>resolve(makeRegistry([[n,1]]),cur)!==null);
     if(cur&&!curFull)cand.unshift(cur);else if(curFull&&!cand.includes(curFull))cand.unshift(curFull);
-    const f=found(k,b),cls=!cur||f===null||f===st.runs.length?'':opt?'warn':'bad';
+    const f=found(k),cls=!cur||f===null||f===st.runs.length?'':opt?'warn':'bad';
     const o=(opt?'<option value="">— none —</option>':'')+cand.map(n=>{const isCur=n===curFull||(!curFull&&n===cur);
       return`<option value="${esc(n)}" ${isCur?'selected':''}>${esc(disp(n))}${!curFull&&n===cur&&st.runs.length?' (not found)':''}</option>`}).join('')+'<option value="__other">Other channel…</option>';
-    return`<select class="${cls}" data-k="${k}" data-b="${b}" title="${esc(disp(curFull||cur))}">${o}</select>`;
+    return`<select class="${cls}" data-k="${k}" title="${esc(disp(curFull||cur))}">${o}</select>`;
   };
-  let h='<div class="rgrid"><div></div><div class="h">Bank 1</div><div class="h">Bank 2</div>';
-  for(const[k,l,,opt,common]of ROLE_DEFS){
-    h+=`<div class="rl">${esc(l.replace(/ \(.*\)$/,''))}${opt?' <span class="o">optional</span>':''}</div>`;
-    h+=common?`<div class="span">${sel(k,1,opt)}</div>`:`<div>${sel(k,1,opt)}</div><div>${sel(k,2,opt)}</div>`;
-  }
+  let h='<div class="rgrid"><div></div><div class="h span">ATLAS channel</div>';
+  for(const[k,l,,opt]of ROLE_DEFS)h+=`<div class="rl">${esc(l)}${opt?' <span class="o">optional</span>':''}</div><div class="span">${sel(k,opt)}</div>`;
   $('#roles').innerHTML=h+'</div>';
   document.querySelectorAll('#roles select').forEach(s=>s.onchange=()=>{
-    const k=s.dataset.k,b=s.dataset.b;
+    const k=s.dataset.k;
     if(s.value==='__other'){const i=document.createElement('input');i.type='text';i.setAttribute('list','names');i.placeholder='Type to search all channels';s.replaceWith(i);i.focus();
-      i.onchange=()=>{if(i.value.trim()){cfg.roles[k][b]=i.value.trim();cfg.manual[k+b]=true;persist()}renderRuns();renderRoles();ready()};i.onblur=()=>setTimeout(renderRoles,150);return}
-    cfg.roles[k][b]=s.value;cfg.manual[k+b]=true;persist();renderRuns();renderRoles();ready()});
+      i.onchange=()=>{if(i.value.trim()){cfg.roles[k]=i.value.trim();if(st.res)st.stale=true}renderRuns();renderRoles();ready()};i.onblur=()=>setTimeout(renderRoles,150);return}
+    cfg.roles[k]=s.value;if(st.res)st.stale=true;renderRuns();renderRoles();ready()});
   let miss=0,omiss=0;
-  for(const[k,,,opt,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){if(!cfg.roles[k][b])continue;const f=found(k,b);if(f!==null&&f<st.runs.length)opt?omiss++:miss++}
-  $('#chSum').innerHTML=!st.runs.length?'· defaults set':miss?`· <span class="c-bad">${miss} required missing</span>`:omiss?`· <span class="c-ok">all required found</span> · <span class="c-warn">${omiss} optional missing in some runs</span>`:'· <span class="c-ok">all channels found</span>';
+  for(const[k,,,opt]of ROLE_DEFS){if(!cfg.roles[k])continue;const f=found(k);if(f!==null&&f<st.runs.length)opt?omiss++:miss++}
+  $('#chSum').innerHTML=!st.runs.length?'· defaults set':miss?`· <span class="c-bad">${miss} required missing</span>`:omiss?`· <span class="c-ok">barrel found</span> · <span class="c-warn">${omiss} optional missing in some runs</span>`:'· <span class="c-ok">all channels found</span>';
   if(miss)openPanel('#chPanel',true);
 }
-$('#resetRoles').onclick=()=>{cfg.roles=defRoles();cfg.manual={};autoPick();persist();renderRuns();renderRoles();ready()};
+$('#resetRoles').onclick=()=>{cfg.roles=defRoles();renderRuns();renderRoles();ready()};
 
 /* ---------- base map ---------- */
 function renderMap(){
-  $('#mapSeg').hidden=cfg.link;$('#linkMaps').checked=cfg.link;
-  if(cfg.link)st.mapBank=1;
-  document.querySelectorAll('#mapSeg button').forEach(x=>x.classList.toggle('active',+x.dataset.b===st.mapBank));
-  $('#mapTitle').textContent=cfg.link?'Base map (both banks)':'Base map';
-  $('#mapIn').value=cfg.maps[st.mapBank]||'';
-  const M=map(st.mapBank),m=$('#mapMeta');
-  m.className='meta-line '+(M?'ok':cfg.maps[st.mapBank]?'err':'');
-  m.textContent=M?`${cfg.link?'Both banks':'Bank '+st.mapBank}: ${M.Y.length} × ${M.X.length} · NEng ${M.X[0]}…${M.X.at(-1)} · airflow ${M.Y[0]}…${M.Y.at(-1)}`:cfg.maps[st.mapBank]?'Could not read the map: paste it with both axes.':'No map pasted yet.';
+  $('#mapIn').value=cfg.map;
+  const M=base(),m=$('#mapMeta');
+  m.className='meta-line '+(M?'ok':cfg.map?'err':'');
+  m.textContent=M?`5 rows × 9 gears (−1 … 7) · centreline ${M[2].slice(2).join(' / ')} mV`:cfg.map?'Could not read the map: paste 5 rows of 9 values (gears −1 … 7).':'No map pasted yet.';
 }
-$('#mapIn').oninput=()=>{cfg.maps[st.mapBank]=$('#mapIn').value;persist();renderMap();ready()};
-document.querySelectorAll('#mapSeg button').forEach(b=>b.onclick=()=>{st.mapBank=+b.dataset.b;renderMap()});
-$('#btnClearMap').onclick=()=>{if(cfg.link){cfg.maps[1]='';cfg.maps[2]=''}else cfg.maps[st.mapBank]='';renderMap();ready()};
-$('#linkMaps').onchange=()=>{cfg.link=$('#linkMaps').checked;persist();renderMap();ready()};
+$('#mapIn').oninput=()=>{cfg.map=$('#mapIn').value;if(st.res)st.stale=true;renderMap();ready();if(st.res&&base())drawOut()};
+$('#btnClearMap').onclick=()=>{cfg.map='';renderMap();ready()};
 
 /* ---------- settings ---------- */
 function bind(){
   document.querySelectorAll('[data-s]').forEach(el=>{const[g,k]=el.dataset.s.split('.');
-    if(el.type==='checkbox'){el.checked=!!cfg[g][k];el.onchange=()=>{cfg[g][k]=el.checked;persist();cards();if(st.res)drawOut()}}
-    else if(el.tagName==='SELECT'){el.value=cfg[g][k];el.onchange=()=>{cfg[g][k]=el.value;persist();if(st.res)drawOut()}}
-    else{el.value=cfg[g][k];el.oninput=()=>{cfg[g][k]=+el.value;persist();if(g==='C'&&st.res)drawOut()}}});
-  $('#gain').value=Math.round(cfg.C.gain*100);$('#gainVal').textContent=Math.round(cfg.C.gain*100)+'%';
-  $('#smooth').value=Math.round(cfg.C.smooth*100);$('#smoothVal').textContent=Math.round(cfg.C.smooth*100)+'%';
+    if(el.type==='checkbox'){el.checked=!!cfg[g][k];el.onchange=()=>{cfg[g][k]=el.checked;cards();if(st.res)drawOut();else renderCheck()}}
+    else{el.value=cfg[g][k];el.oninput=()=>{cfg[g][k]=+el.value;if(!st.res)return;if(g==='P'&&k!=='gearTol')refinish();else{st.stale=true;ready()}}}});
   cards();
 }
-$('#smooth').oninput=()=>{cfg.C.smooth=+$('#smooth').value/100;$('#smoothVal').textContent=$('#smooth').value+'%';persist();if(st.res)drawOut()};
-$('#gain').oninput=()=>{cfg.C.gain=+$('#gain').value/100;$('#gainVal').textContent=$('#gain').value+'%';persist();if(st.res)drawOut()};
-function cards(){$('#cardGear').classList.toggle('active',!!cfg.X.gear);$('#cardComb').classList.toggle('active',!!cfg.C.combine)}
-function openPanel(id,force){const p=$(id),o=force===undefined?!p.classList.contains('open'):force;p.classList.toggle('open',o);p.querySelector('h2 button').textContent=o?'Collapse':'Expand'}
-$('#chPanel h2').onclick=()=>openPanel('#chPanel');$('#outPanel h2').onclick=()=>openPanel('#outPanel');$('#advPanel h2').onclick=()=>openPanel('#advPanel');
-$('#btnReset').onclick=()=>{if(!confirm('Reset all settings and channel choices? Runs and maps stay.'))return;cfg.F={...DEF_F};cfg.X={...DEF_X};cfg.C={...DEF_C};cfg.roles=defRoles();cfg.manual={};autoPick();persist();bind();renderRuns();renderRoles();ready()};
+function cards(){$('#cardCen').classList.toggle('active',!!cfg.P.cenFromEcu)}
+function openPanel(id,force){const p=$(id),o=force===undefined?!p.classList.contains('open'):force;p.classList.toggle('open',o);p.querySelector('h2 button').textContent=o?'Collapse':'Expand';
+  if(o&&id==='#evPanel'&&typeof Plotly!=='undefined')setTimeout(()=>{try{Plotly.Plots.resize('evPlot')}catch{}},0)}
+$('#chPanel h2').onclick=()=>openPanel('#chPanel');$('#outPanel h2').onclick=()=>openPanel('#outPanel');$('#advPanel h2').onclick=()=>openPanel('#advPanel');$('#evPanel h2').onclick=()=>openPanel('#evPanel');
+$('#btnReset').onclick=()=>{if(!confirm('Reset all settings and channel choices? Runs and the base map stay.'))return;cfg.P={...DEF_P};cfg.A={...DEF_A};cfg.roles=defRoles();bind();renderRuns();renderRoles();ready()};
 
-/* ---------- calculate ---------- */
-/* everything that stops a calculation, in plain words */
+/* ---------- centreline check: base map row 3 against the ECU ---------- */
+function runCentres(r){
+  const key=[cfg.roles.gear,cfg.roles.cen,cfg.roles.map,cfg.P.gearTol].join('|');
+  if(r._cc&&r._cc.key===key&&r._cc.src===r.src)return r._cc;
+  const fr=makeFrame(r.src,cfg.roles);
+  return r._cc={key,src:r.src,name:stem(r.file),ecu:gearCentres(fr,'cen',cfg.P)||{},emap:gearCentres(fr,'map',cfg.P)||{}};
+}
+const fmtC=v=>isNaN(v)?'–':Math.abs(v-Math.round(v))<0.05?v.toFixed(0):v.toFixed(1);
+const sgn=v=>(v>=0?'+':'−')+fmtC(Math.abs(v));
+function renderCheck(){
+  const el=$('#cenCheck'),B=base(),runs=st.runs.filter(r=>r.src).map(runCentres);
+  st.chk=null;if(!runs.length){el.hidden=true;$('#cenNote').innerHTML='';return}
+  const K=checkCentres(B,runs);st.chk=K;el.hidden=false;
+  /* what the "Centerline row from the ECU" tick writes, shown in its card */
+  {const n=$('#cenNote'),on=cfg.P.cenFromEcu;
+    if(!K.anyEcu)n.innerHTML='<span class="c-warn">GBX_UGearCenPosnCorrd_mV is not in the runs: nothing to write.</span>';
+    else if(!B)n.innerHTML='';
+    else if(!K.ecuDiff.length)n.innerHTML=`<span class="c-ok">Nothing to write: GBX_UGearCenPosnCorrd_mV already equals row 3 in gear ${GEARS.filter(g=>K.ecu[g]>0).join(', ')}.</span>`;
+    else n.innerHTML=`<span class="${on?'c-ok':'c-warn'}"><b>${on?(st.out?'Written':'Will be written when you learn'):'Tick to write'}:</b> ${K.ecuDiff.map(g=>`gear ${g} ${fmtC(B[2][gcol(g)])} → ${fmtC(K.ecu[g])}`).join(' · ')}</span>`;}
+  const gl=a=>a.join(', '),seen=o=>GEARS.filter(g=>o[g]>0),v=[];
+  /* 1  is the pasted base map the calibration in the ECU? */
+  if(!K.any)v.push('<span class="faint"><b>Base map check:</b> GBX_UGearCenPosnFromMap_mV is not in the runs, so the base map can\'t be checked.</span>');
+  else if(!B)v.push('<span class="faint"><b>Base map check:</b> paste the base map to compare it with the ECU.</span>');
+  else if(K.mapBad.length){
+    const per=Object.entries(K.runsBad).map(([n,gs])=>`${esc(n)} (gear ${gl(gs)})`).join(' · ');
+    v.push(`<span class="c-bad"><b>Base map does not match the data.</b> Row 3 ≠ GBX_UGearCenPosnFromMap_mV in gear ${gl(K.mapBad)}: ${per}. The pasted map is not the calibration these runs were logged with.</span>`);
+  }else v.push(`<span class="c-ok"><b>Base map matches the data.</b> Row 3 = GBX_UGearCenPosnFromMap_mV in gear ${gl(seen(K.map))} · ${runs.filter(r=>Object.keys(r.emap).length).length} run${runs.length>1?'s':''}.</span>`);
+  if(K.disagree.length)v.push(`<span class="c-warn">The runs have different ECU map centrelines in gear ${gl(K.disagree)}: they are not on the same calibration.</span>`);
+  /* 2  does the centreline need updating? = ECU adaptation (learned - map) */
+  const wr=cfg.P.cenFromEcu?(st.out?' Written into row 3 of the learned map.':' It will be written into row 3 when you learn.'):' Tick “Centerline row from the ECU” in Settings to write it into the learned map.';
+  if(!K.anyEcu)v.push('<span class="faint"><b>Centerline update:</b> GBX_UGearCenPosnCorrd_mV is not in the runs, so it can\'t be checked.</span>');
+  else if(K.any){
+    if(K.adapGears.length)v.push(`<span class="c-warn"><b>Centerline update needed.</b> ECU adaptation (GBX_UGearCenPosnCorrd_mV − GBX_UGearCenPosnFromMap_mV) in gear ${K.adapGears.map(g=>`${g} (${sgn(K.adap[g])} mV)`).join(', ')}.${wr}</span>`);
+    else v.push(`<span class="c-ok"><b>Centerline update not needed.</b> ECU adaptation is 0 mV in gear ${gl(GEARS.filter(g=>!isNaN(K.adap[g])))}.</span>`);
+  }else if(B){
+    if(K.ecuDiff.length)v.push(`<span class="c-warn"><b>Centerline update needed.</b> GBX_UGearCenPosnFromMap_mV is not in the runs, so this compares GBX_UGearCenPosnCorrd_mV with row 3: differs in gear ${K.ecuDiff.map(g=>`${g} (${sgn(K.ecu[g]-B[2][gcol(g)])} mV)`).join(', ')}.${wr}</span>`);
+    else v.push(`<span class="c-ok"><b>Centerline update not needed.</b> GBX_UGearCenPosnCorrd_mV equals row 3 in gear ${gl(seen(K.ecu))}.</span>`);
+  }
+  const hd='<tr><th>Centreline [mV]</th>'+GEARS.map(g=>`<th class="n">${g}</th>`).join('')+'</tr>';
+  const row=(lbl,ch,f)=>`<tr><td>${lbl}${ch?` <span class="ch">${ch}</span>`:''}</td>`+GEARS.map(g=>f(g)).join('')+'</tr>';
+  let t=hd;
+  if(B)t+=row('Base map row 3','',g=>`<td class="n ${K.mapBad.includes(g)?'bad':''}">${fmtC(B[2][gcol(g)])}</td>`);
+  t+=row('ECU map','GBX_UGearCenPosnFromMap_mV',g=>`<td class="n ${K.mapBad.includes(g)?'bad':''}">${fmtC(K.map[g])}</td>`);
+  t+=row('ECU learned','GBX_UGearCenPosnCorrd_mV',g=>`<td class="n ${(K.any?K.adapGears:K.ecuDiff).includes(g)?'adj':''}">${fmtC(K.ecu[g])}</td>`);
+  t+=row('Adaptation','learned − map',g=>`<td class="n ${Math.abs(K.adap[g])>=0.5?'adj':''}">${isNaN(K.adap[g])?'–':Math.abs(K.adap[g])<0.05?'0':sgn(K.adap[g])}</td>`);
+  if(st.out)t+=row('Learned map row 3',cfg.P.cenFromEcu?'ECU learned written':'base map kept',g=>{const j=gcol(g);return`<td class="n ${st.out.F[2][j]==='chg'?'wr':''}">${Number(st.out.M[2][j]).toFixed(cfg.P.dec)}</td>`});
+  el.innerHTML=`<div class="ccv">${v.join('<br>')}</div><div class="scroll"><table class="simple">${t}</table></div>`;
+}
+const mapBadMsg=()=>st.chk&&st.chk.mapBad.length?`Base map does not match the data (row 3 ≠ GBX_UGearCenPosnFromMap_mV in gear ${st.chk.mapBad.join(', ')}): see 2 · Base Barrel Map.`:'';
+
+/* ---------- learn ---------- */
 function problems(){
   const p=[];
   if(!st.runs.length)p.push('No runs loaded: open a .ssn2 or text export.');
-  if(cfg.link){if(!map(1))p.push(cfg.maps[1]?'Base map can\'t be read: paste it with both axes (first row NEng, first column airflow).':'No base map pasted.')}
-  else for(const b of[1,2])if(!map(b))p.push(cfg.maps[b]?`Bank ${b} base map can't be read: paste it with both axes.`:`No base map for bank ${b} (or tick Bank 2 = Bank 1).`);
-  if(cfg.C.combine&&map(1)&&map(2)&&!avgMap(map(1),map(2)))p.push('One map for both banks: the two base maps have different axes.');
+  if(!base())p.push(cfg.map?'Base map can\'t be read: paste 5 rows of 9 values (gears −1 … 7).':'No base map pasted.');
   for(const r of st.runs){const m=makeFrame(r.src,cfg.roles).miss.filter(x=>!x.opt);
-    if(m.length)p.push(`${r.file.replace(/\.(ssn2|txt|tsv|csv)$/i,'')}: missing ${m.map(x=>x.name+(x.bank?` (bank ${x.bank})`:'')).join(', ')}.`)}
+    if(m.length)p.push(`${stem(r.file)}: missing ${m.map(x=>x.name).join(', ')}.`)}
   return p;
 }
-function showProblems(p){
-  const el=$('#calcMsg');
-  if(!p.length){el.innerHTML='';return}
-  el.innerHTML=`<div class="c-bad" style="text-align:left;line-height:1.6">${p.map(x=>'• '+esc(x)).join('<br>')}</div>`;
-}
+function showProblems(p){const el=$('#calcMsg');
+  if(p.length){el.innerHTML=`<div class="c-bad" style="text-align:left;line-height:1.6">${p.map(x=>'• '+esc(x)).join('<br>')}</div>`;return}
+  const w=[];if(mapBadMsg())w.push(`<div class="c-bad">${esc(mapBadMsg())}</div>`);
+  if(st.res&&st.stale)w.push('<div class="c-warn">Runs, channels or detection settings changed · press Learn Map to apply</div>');
+  el.innerHTML=w.join('');}
 function ready(){
-  const p=problems();showProblems(p);
-  if(p.length)return status(p.length===1?p[0]:`${p.length} things to fix before calculating`,p.length&&st.runs.length?'err':'');
-  status(`${st.runs.length} run${st.runs.length>1?'s':''} ready`,'ok');
+  renderCheck();const p=problems();showProblems(p);
+  if(p.length)return status(p.length===1?p[0]:`${p.length} things to fix before learning`,p.length&&st.runs.length?'err':'');
+  status(`${st.runs.length} run${st.runs.length>1?'s':''} ready`+(mapBadMsg()?' · base map does not match the data':''),mapBadMsg()?'err':'ok');
 }
-function calc(){
+async function calc(){
   const p=problems();if(p.length){ready();$('#calcMsg').scrollIntoView({behavior:'smooth',block:'center'});return}
-  st.res={1:[],2:[]};
-  const comb=cfg.C.combine,avg=avgMap(map(1),map(2));st.res.avg=avg;
-  const X={...FALLBACK,...cfg.X};
-  for(const r of st.runs)if(r.S){let hz=0;for(const[k,,,,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const id=resolve(r.src.reg,cfg.roles[k][b]||'',b);if(id!==null&&id!==undefined)hz=Math.max(hz,r.src.loggedHz(id))}r.src.setRate(hz||10)}
-  for(const b of[1,2])for(const r of st.runs){const fr=makeFrame(r.src,cfg.roles);
-    st.res[b].push({name:r.file,r:analyse(fr,b,comb?avg:map(b),cfg.F,X,map(b)),dur:fr.len*fr.dt,dt:fr.dt})}
-  $('#outPanel').hidden=false;$('#mapPanel').hidden=false;renderRunTab();drawOut();
-  showProblems([]);$('#mapPanel').scrollIntoView({behavior:'smooth'});
+  status('Learning …','busy');await tick();
+  try{st.res=learn(st.runs,cfg.roles,base(),cfg.P,cfg.A);st.stale=false}
+  catch(e){status('Could not learn: '+e.message,'err');return}
+  st.sel=null;
+  $('#outPanel').hidden=false;$('#mapPanel').hidden=false;$('#evPanel').hidden=false;
+  renderRunTab();refinish();showProblems([]);$('#mapPanel').scrollIntoView({behavior:'smooth'});
 }
 $('#btnCalc').onclick=calc;
-function renderRunTab(){
-  let h='<tr><th>Run</th><th>Bank</th><th class="n">Duration [s]</th><th>Gearshifts</th><th class="n">Shifts</th><th class="n">In shift [s]</th><th class="n">Steady points</th><th class="n">In shift</th><th class="n">Used</th><th class="n">Median corr. [%]</th><th class="n">Median P+I+D [%]</th><th class="n">Median NtSP</th><th class="n">I at clamp [s]</th><th class="n">Map check [%]</th></tr>';
-  for(const b of[1,2])for(const x of st.res[b]){const r=x.r;
-    if(r.err){h+=`<tr><td>${esc(x.name)}</td><td>${b}</td><td colspan="12" class="c-bad">${esc(r.err)}</td></tr>`;continue}
-    const mc=median(r.ffdiff),g=!cfg.X.gear?['not excluded','faint']:r.shift.haveG?['gearbox channels','c-ok']:['fallback (no gearbox channels)','c-warn'];
-    h+=`<tr><td>${esc(x.name)}</td><td>${b}</td><td class="n">${x.dur.toFixed(0)}</td><td class="${g[1]}">${g[0]}</td><td class="n">${r.shift.haveG?r.shift.nGear:r.shift.nUp}</td><td class="n">${r.shift.gearTime.toFixed(1)}</td><td class="n">${r.nCand}</td><td class="n">${r.nShift}</td><td class="n">${r.pts.length}</td>
-    <td class="n">${median(r.pts.map(p=>p.res)).toFixed(2)}</td><td class="n">${median(r.pts.map(p=>p.pid)).toFixed(2)}</td><td class="n">${median(r.nsp).toFixed(0)}</td><td class="n">${(r.iclamp*x.dt).toFixed(1)}</td>
-    <td class="n ${isNaN(mc)?'faint':mc>1?'c-bad':mc>0.5?'c-warn':'c-ok'}" title="Median |logged FF − base map| in steady running. Above ~1 % the run probably used a different map.">${isNaN(mc)?'–':mc.toFixed(2)}</td></tr>`}
-  $('#runTab').innerHTML=h;
-  const all=[...st.res[1],...st.res[2]],bad=all.filter(x=>x.r.err).length,used=all.reduce((s,x)=>s+(x.r.err?0:x.r.pts.length),0);
-  $('#runSum').innerHTML=`· ${st.runs.length} run${st.runs.length>1?'s':''} · ${used.toLocaleString()} points used`+(bad?` · <span class="c-bad">${bad} with errors</span>`:'');
-  $('#useRuns').innerHTML='<span>Runs in result:</span>'+st.runs.map(r=>`<label class="toggle-line" style="gap:6px"><input type="checkbox" data-n="${esc(r.file)}" ${st.use[r.file]!==false?'checked':''}><span>${esc(r.file.replace(/\.(ssn2|txt|tsv|csv)$/i,''))}</span></label>`).join('');
-  document.querySelectorAll('#useRuns input').forEach(c=>c.onchange=()=>{st.use[c.dataset.n]=c.checked;drawOut()});
+/* result for the runs ticked in "Runs in result" (cells re-pooled without re-reading the data) */
+function activeRes(){
+  const R=st.res,keep=new Set(R.runs.map((r,i)=>st.use[r.name]!==false?i:-1).filter(i=>i>=0));
+  const cells={};
+  const cOf=g=>R.runs.filter((r,i)=>keep.has(i)&&!r.err&&r.centres[g]>0).map(r=>r.centres[g]);
+  for(const k in R.cells){const c=R.cells[k];cells[k]={...c,ev:c.ev.filter(e=>keep.has(e.run)),Cn:cOf(c.g),Cm:cOf(c.m)};finishCell(cells[k],cfg.P,cfg.A)}
+  const cen={};for(const g of GEARS){const v=R.runs.filter((r,i)=>keep.has(i)&&!r.err&&r.ecu&&r.ecu[g]>0).map(r=>r.ecu[g]);cen[g]=v.length?median(v):NaN}
+  return{...R,cells,centre:cen};
 }
-document.querySelectorAll('#bTabs button').forEach(b=>b.onclick=()=>{st.bank=+b.dataset.b;document.querySelectorAll('#bTabs button').forEach(x=>x.classList.toggle('active',x===b));drawOut()});
+function refinish(){if(!st.res)return;st.act=activeRes();drawOut();drawEvents()}
+function renderRunTab(){
+  const R=st.res;
+  let h='<tr><th>Run</th><th class="n">Duration [s]</th><th class="n">Barrel rate [Hz]</th><th>Centreline used</th>'+ROWS.filter(r=>r.key!=='cen').map(r=>`<th class="n">${esc(r.label)}</th>`).join('')+'<th>ECU learned centreline g1–7 [mV]</th><th>ECU map centreline g1–7 [mV]</th><th>Base map check</th></tr>';
+  for(const x of R.runs){
+    if(x.err){h+=`<tr><td>${esc(stem(x.name))}</td><td colspan="11" class="c-bad">${esc(x.err)}</td></tr>`;continue}
+    const ev=row=>row.gears.reduce((s,g)=>s+(x.counts[row.key+g]||0),0);
+    const cs=x.cenSrc==='ECU learned'?'c-ok':'c-warn',B=base();
+    const bad=B?GEARS.filter(g=>x.emap[g]>0&&Math.abs(x.emap[g]-B[2][gcol(g)])>=0.5):[];
+    const chk=!Object.keys(x.emap).length?'<td class="faint">–</td>':bad.length?`<td class="c-bad">differs (gear ${bad.join(', ')})</td>`:'<td class="c-ok">matches</td>';
+    const g7=o=>[1,2,3,4,5,6,7].map(g=>o[g]>0?fmtC(o[g]):'–').join(' / ');
+    h+=`<tr><td>${esc(stem(x.name))}</td><td class="n">${x.dur.toFixed(0)}</td><td class="n">${x.hz.toFixed(0)}</td><td class="${cs}">${esc(x.cenSrc)}</td>`+
+      ROWS.filter(r=>r.key!=='cen').map(r=>`<td class="n">${ev(r)}</td>`).join('')+
+      `<td class="muted" style="font-family:var(--mono);font-size:11.5px">${g7(x.ecu)}</td><td class="muted" style="font-family:var(--mono);font-size:11.5px">${g7(x.emap)}</td>${chk}</tr>`;
+  }
+  $('#runTab').innerHTML=h;
+  const tot=Object.values(R.cells).reduce((s,c)=>s+c.ev.length,0),bad=R.runs.filter(r=>r.err).length;
+  $('#runSum').innerHTML=`· ${R.runs.length} run${R.runs.length>1?'s':''} · ${tot.toLocaleString()} events`+(bad?` · <span class="c-bad">${bad} with errors</span>`:'');
+  $('#useRuns').innerHTML=st.runs.length>1?'<span>Runs in result:</span>'+st.runs.map(r=>`<label class="toggle-line" style="gap:6px"><input type="checkbox" data-n="${esc(r.file)}" ${st.use[r.file]!==false?'checked':''}><span>${esc(stem(r.file))}</span></label>`).join(''):'';
+  document.querySelectorAll('#useRuns input').forEach(c=>c.onchange=()=>{st.use[c.dataset.n]=c.checked;refinish()});
+}
 document.querySelectorAll('#vTabs button').forEach(b=>b.onclick=()=>{st.view=b.dataset.v;document.querySelectorAll('#vTabs button').forEach(x=>x.classList.toggle('active',x===b));drawOut()});
-let VIEW=null,CAM=null;
-/* colours as in Fuel Matrix Pro / Map Editor */
+$('#heat').onchange=()=>drawOut();
+
+/* colours as in the other HMSG tools */
 const HEAT=[[0,[26,37,53]],[0.25,[26,82,120]],[0.5,[30,130,80]],[0.75,[200,140,30]],[1,[180,40,20]]];
 function heatColor(v,min,max){let t=max>min?(v-min)/(max-min):0.5;t=Math.max(0,Math.min(1,t));let i=0;while(i<HEAT.length-2&&t>HEAT[i+1][0])i++;
   const[t0,c0]=HEAT[i],[t1,c1]=HEAT[i+1],f=(t-t0)/(t1-t0);return`rgb(${c0.map((c,k)=>Math.round(c+(c1[k]-c)*f)).join(',')})`}
-function deltaColor(d,range){const f=Math.pow(Math.min(1,Math.abs(d)/range),0.55),c0=[46,48,43],c1=d>=0?[40,200,100]:[240,45,45];
+/* delta: green at 0, through amber to red as |delta| grows, same for + and - */
+const DSTOP=[[0,[34,150,80]],[0.5,[196,150,40]],[1,[205,48,48]]];
+function deltaColor(d,range){const t=Math.min(1,Math.abs(d)/range),i=t>0.5?1:0,[t0,c0]=DSTOP[i],[t1,c1]=DSTOP[i+1],f=(t-t0)/(t1-t0);
   return`rgb(${c0.map((c,k)=>Math.round(c+(c1[k]-c)*f)).join(',')})`}
-const heatScale=()=>HEAT.map(([t,c])=>[t,`rgb(${c.join(',')})`]);
-const deltaScale=()=>[[0,'rgb(180,40,20)'],[0.5,'rgb(40,40,40)'],[1,'rgb(40,180,80)']];
-function pts(b){return[].concat(...st.res[b].filter(x=>st.use[x.name]!==false&&!x.r.err).map(x=>x.r.pts))}
+const grad=(css,a,b)=>`<span>${a}</span><span class="grad" style="background:${css}"></span><span>${b}</span>`;
+const HG='linear-gradient(90deg,rgb(26,37,53),rgb(26,82,120),rgb(30,130,80),rgb(200,140,30),rgb(180,40,20))',DG='linear-gradient(90deg,rgb(205,48,48),rgb(196,150,40),rgb(34,150,80),rgb(196,150,40),rgb(205,48,48))';
+
 function drawOut(){
-  if(!st.res)return;const C=cfg.C,comb=C.combine;
-  $('#bTabs').hidden=comb;$('#diffTab').hidden=!comb;if(!comb&&st.view==='diff'){st.view='prop';document.querySelectorAll('#vTabs button').forEach(x=>x.classList.toggle('active',x.dataset.v==='prop'))}
-  let M,R,mode=C.mode,note='';
-  if(comb){
-    M=st.res.avg;
-    if(mode==='pid'){
-      R=combinePid(accumulate(pts(1),M,'pid'),accumulate(pts(2),M,'pid'),C.bankTol);
-      const fl=R.FLAG.flat(),nd=fl.filter(x=>x==='dis').length,n1=fl.filter(x=>x==='one').length;
-      if(nd||n1)note=`P + I + D averaged where both banks agree within ${C.bankTol} %. Left out: ${nd} cell${nd===1?'':'s'} where the banks disagree (red outline), ${n1} with data from one bank only (dashed).`;
-    }else R=combineBanks(accumulate(pts(1),M,'res'),accumulate(pts(2),M,'res'));
-  }else{M=map(st.bank);R=accumulate(pts(st.bank),M,mode)}
-  const P=smoothDelta(propose(M,R.C,R.W,C),M,C.smooth);
-  let G,kind='',fmt=v=>isNaN(v)?'':v.toFixed(C.dec),leg='',ztitle='';
-  const grad=(css,a,b)=>`<span>${a}</span><span class="grad" style="background:${css}"></span><span>${b}</span>`;
-  const HG='linear-gradient(90deg,rgb(26,37,53),rgb(26,82,120),rgb(30,130,80),rgb(200,140,30),rgb(180,40,20))',DG='linear-gradient(90deg,#f02d2d,#2e302b,#28c864)';
-  const chg='<span><span class="sw" style="box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)"></span>Changed cell</span>';
-  if(st.view==='prop'){G=P.map(r=>r.map(c=>c.v));kind='heat';leg=grad(HG,'Low','High')+chg;ztitle='WG pre-control [%]'}
-  else if(st.view==='delta'){G=P.map(r=>r.map(c=>c.d));kind='delta';leg=grad(DG,'Decrease (more open)','Increase (more closed)');ztitle='Δ vs base [%]'}
-  else if(st.view==='hits'){G=R.W;kind='heat';fmt=v=>v>0.05?v.toFixed(0):'';leg=grad(HG,'Few','Many')+'<span>Hits per cell (1 hit = 0.01 s of data)</span>';ztitle='Hits'}
-  else if(st.view==='diff'){G=R.DIFF;kind='delta';fmt=v=>isNaN(v)?'':v.toFixed(C.dec);leg=grad(DG,'Bank 2 higher','Bank 1 higher')+'<span>Bank 1 − bank 2 mean correction [%]</span>';ztitle='Bank 1 − bank 2 [%]'}
-  else{G=M.Z;kind='heat';leg=grad(HG,'Low','High');ztitle='Base map [%]'}
-  VIEW={X:M.X,Y:M.Y,G,fmt,ztitle,kind,name:comb?'WG pre-control (both banks)':'WG pre-control bank '+st.bank};
-  const heat=$('#heat').checked,fl=G.flat().filter(v=>!isNaN(v)&&!(kind==='heat'&&st.view==='hits'&&v<=0.05)),mn=Math.min(...fl),mx=Math.max(...fl);
-  const drange=Math.max(0.5,...fl.map(Math.abs));
-  let h='<thead><tr><th class="corner">kg/h \\ rpm</th>'+M.X.map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody>';
-  M.Y.forEach((y,a)=>{h+=`<tr><th class="y">${y}</th>`+G[a].map((v,j)=>{
-    const empty=isNaN(v)||(st.view==='hits'&&v<=0.05);
-    const bg=!heat||empty?'':kind==='heat'?`background:${heatColor(v,mn,mx)};color:#fff`:`background:${deltaColor(v,drange)};color:#fff`;
-    const cls=[st.view==='prop'&&!isNaN(P[a][j].d)?'chg':'',R.FLAG?R.FLAG[a][j]:''].join(' ');
-    return`<td class="${cls}" style="${bg}" title="NEng ${M.X[j]} · airflow ${y}\nhits ${R.W[a][j].toFixed(1)} · correction ${isNaN(R.C[a][j])?'–':R.C[a][j].toFixed(2)}">${fmt(v)}</td>`}).join('')+'</tr>'});
+  if(!st.res)return;const B=base();if(!B)return;const R=st.act||st.res,P=cfg.P;
+  const{M,F}=buildMap(B,R,P);st.out={M,F};
+  const fmt=v=>isNaN(v)?'':Number(v).toFixed(P.dec);
+  const cell=(ri,g)=>{const row=ROWS[ri];return row.key==='cen'?null:R.cells[row.key+g]||null};
+  let G,kind='',f=fmt,leg='',dr=1;
+  const chgL='<span><span class="sw" style="box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)"></span>Learned (changed) cell</span>',
+        ndL='<span><span class="sw" style="outline:1.5px dashed rgba(255,255,255,.35);outline-offset:-2px"></span>Learnable, not enough events: base value kept</span>',
+        fxL='<span class="faint">Plain: not learned (gears −1 / 0, no upshift from 7th, no downshift into 1st)</span>';
+  {const dv=M.flat().map((v,i)=>F[Math.floor(i/9)][i%9]==='chg'?Math.abs(v-B[Math.floor(i/9)][i%9]):0);dr=Math.max(10,...dv)}
+  const dleg=grad(DG,`−${Math.round(dr)}`,`+${Math.round(dr)} mV`)+'<span>Change vs base: green no change, red large change (+ or −)</span>';
+  if(st.view==='values'){G=M;kind='delta';leg=dleg+chgL+ndL+fxL}
+  else if(st.view==='delta'){G=M.map((r,a)=>r.map((v,j)=>F[a][j]==='chg'?v-B[a][j]:NaN));kind='delta';f=v=>isNaN(v)?'':(v>=0?'+':'')+v.toFixed(P.dec);leg=dleg}
+  else if(st.view==='events'){G=B.map((r,a)=>r.map((_,j)=>{const c=cell(a,GEARS[j]);return c?c.ev.length:NaN}));kind='heat';f=v=>isNaN(v)?'':v.toFixed(0);leg=grad(HG,'Few','Many')+'<span>Events per cell</span>'}
+  else if(st.view==='spread'){G=B.map((r,a)=>r.map((_,j)=>{const c=cell(a,GEARS[j]);return c&&c.n>1?c.sd:NaN}));kind='heat';f=v=>isNaN(v)?'':v.toFixed(1);leg=grad(HG,'Repeatable','Scattered')+'<span>Spread of the learned edge, σ [mV]</span>'}
+  else{G=B;kind='';leg='<span>Base map as pasted</span>'}
+  const heat=$('#heat').checked;
+  const fl=G.flat().filter(v=>!isNaN(v)),mn=Math.min(...fl),mx=Math.max(...fl);
+  let h='<thead><tr><th class="corner">Row \\ gear</th>'+GEARS.map(g=>`<th>${g}</th>`).join('')+'</tr></thead><tbody>';
+  ROWS.forEach((row,a)=>{h+=`<tr><th class="y" title="Map row ${esc(row.alt)}"><div class="dtop">${esc(row.label)}</div><div class="dsub">Row ${esc(row.alt)}</div></th>`+GEARS.map((g,j)=>{
+    const v=G[a][j],c=cell(a,g),fl2=F[a][j];
+    let bg='';
+    if(heat&&!isNaN(v)){
+      if(st.view==='values'&&fl2==='chg')bg=`background:${deltaColor(M[a][j]-B[a][j],dr)};color:#fff`;
+      else if(st.view==='delta')bg=`background:${deltaColor(v,dr)};color:#fff`;
+      else if(kind==='heat')bg=`background:${heatColor(v,mn,mx)};color:#fff`;
+    }
+    const cls=[st.view==='values'||st.view==='delta'?(fl2==='chg'?'chg':fl2==='nodata'?'nodata':''):'',c?'pick':'',st.sel&&st.sel.r===a&&st.sel.g===g?'sel':''].join(' ');
+    const tip=c?`${row.label} · gear ${g}\nbase ${B[a][j]} · learned ${isNaN(c.thr)?'– ('+c.why+')':c.thr.toFixed(1)}\n${c.n} event${c.n===1?'':'s'} · edge ${isNaN(c.mean)?'–':(c.cn+c.mean).toFixed(1)} mV (σ ${isNaN(c.sd)?'–':c.sd.toFixed(1)})\ncentreline ${c.cn.toFixed(0)} · mid-travel ${(c.cn+row.off*c.half).toFixed(0)}${isNaN(c.thr)?'':' · margin '+c.mar.toFixed(1)}`
+      :row.key==='cen'?`Centerline · gear ${g}\nbase ${B[a][j]}${st.chk&&st.chk.map[g]>0?' · ECU map '+fmtC(st.chk.map[g]):''}${R.centre[g]>0?' · ECU learned '+fmtC(R.centre[g]):''}${fl2==='chg'?'\nECU learned written':''}`:`${row.label} · gear ${g}\nnot learned · base value kept`;
+    return`<td class="${cls}" style="${bg}" title="${esc(tip)}" ${c?`data-r="${a}" data-g="${g}"`:''}>${f(v)}</td>`}).join('')+'</tr>'});
   $('#out').innerHTML=h+'</tbody>';$('#legend').innerHTML=leg;
-  fitGrid();plot3d();
-  $('#outTitle').textContent=comb?'Feed-forward map · both banks':'Feed-forward map · bank '+st.bank;
+  document.querySelectorAll('#out td[data-r]').forEach(td=>td.onclick=()=>{st.sel={r:+td.dataset.r,g:+td.dataset.g};drawOut();drawEvents();openPanel('#evPanel',true);$('#evPanel').scrollIntoView({behavior:'smooth',block:'start'})});
+  const learnable=ROWS.reduce((s,r)=>s+r.gears.length,0),nl=Object.values(R.cells).filter(c=>!isNaN(c.thr)).length;
+  const nc=F.flat().filter(x=>x==='chg').length,ncen=F[2].filter(x=>x==='chg').length,ev=Object.values(R.cells).reduce((s,c)=>s+c.ev.length,0);
+  $('#outInfo').textContent=`${ev.toLocaleString()} events · ${nl} of ${learnable} learnable cells learned · ${nc} cells changed`+(cfg.P.cenFromEcu?` · centreline ${ncen?ncen+' gear'+(ncen>1?'s':'')+' written':'unchanged'}`:'');
+  let note='';
+  const short=Object.values(R.cells).filter(c=>isNaN(c.thr)&&c.n>0).length;
+  if(!ev)note='No events were found: check the barrel channel, the base map centreline and that the runs contain gearshifts.';
+  else if(nl<learnable)note=`${learnable-nl} learnable cell${learnable-nl===1?'':'s'} kept the base value${short?` (${short} with too few events — lower Min events per cell or add runs)`:''}. Hover a cell for details, click it to review its events.`;
+  if(mapBadMsg())note=`Base map does not match the data (row 3, gear ${st.chk.mapBad.join(', ')}): cells that are not learned keep values from this map. `+note;
   $('#outNote').hidden=!note;$('#outNote').textContent=note;
-  const n=comb?pts(1).length+pts(2).length:pts(st.bank).length;
-  const nc=P.flat().filter(c=>!isNaN(c.d)).length;
-  $('#outInfo').textContent=`${n.toLocaleString()} points · ${nc} cells changed`;
-  if(!nc){const mx=Math.max(0,...R.W.flat());
-    note=(note?note+' ':'')+(!n?'No map was calculated: no steady points passed the filters. Check the Settings (tracking, steady, turbo speed) and that the runs reached steady load.'
-      :`No cell changed: the best cell has ${mx.toFixed(1)} weighted hits, below Min hits per cell (${C.hits}).`);
-    $('#outNote').hidden=false;$('#outNote').textContent=note;}
-  status(nc?'Calculated':'Calculated · no cell changed',nc?'ok':'err');
+  renderCheck();
+  status((nc?'Learned':'Learned · no cell changed')+(mapBadMsg()?' · base map does not match the data':''),nc&&!mapBadMsg()?'ok':'err');
 }
-/* cell size follows the space: all columns fit the width, all rows fit about 70 % of the window height */
-function fitGrid(){
-  const tb=$('#out'),wrap=$('#tableWrap');if(!tb.rows.length)return;
-  const nX=tb.rows[0].cells.length-1,nY=tb.rows.length-1,W=wrap.clientWidth-2;
-  const axW=Math.max(52,Math.min(72,W*0.07)),cw=Math.max(30,(W-axW)/nX);
-  const ch=Math.max(16,Math.min(30,Math.floor(Math.max(360,window.innerHeight*0.7)/(nY+1))));
-  const fs=Math.max(8.5,Math.min(12,Math.min(cw/4.4,ch*0.5)));
-  tb.style.setProperty('--cw',cw+'px');tb.style.setProperty('--ch',ch+'px');tb.style.setProperty('--axw',axW+'px');tb.style.setProperty('--fs',fs+'px');
-  const pw=$('#p3col').clientWidth||520;$('#plot3d').style.height=$('#plot3d').style.minHeight=Math.max(320,Math.min(tb.offsetHeight-46,pw*0.95))+'px';
+
+/* ---------- event review ---------- */
+function fillEvSel(){
+  const rs=$('#evRow'),gs=$('#evGear'),cur=st.sel||{r:0,g:ROWS[0].gears[0]};
+  rs.innerHTML=ROWS.map((r,i)=>r.key==='cen'?'':`<option value="${i}" ${i===cur.r?'selected':''}>${esc(r.label)}</option>`).join('');
+  const row=ROWS[+rs.value];gs.innerHTML=row.gears.map(g=>`<option value="${g}" ${g===cur.g?'selected':''}>Gear ${g}</option>`).join('');
 }
-window.addEventListener('resize',()=>{if(st.res){fitGrid();try{Plotly.Plots.resize('plot3d')}catch{}}});
-function plot3d(){
-  const col=$('#p3col');if(!$('#show3d').checked||!VIEW||typeof Plotly==='undefined'){col.classList.add('off');return}
-  col.classList.remove('off');
-  // same surface, axes and colours as the HMSG Map Editor
-  const L={x:'NEng (rpm)',y:'Airflow (kg/h)',z:VIEW.ztitle};
-  const z=VIEW.G.map(r=>r.map(v=>isNaN(v)||(st.view==='hits'&&v<=0.05)?null:v));
-  const hov=`${L.x}: %{x}<br>${L.y}: %{y}<br>${L.z}: %{z:.4f}<extra></extra>`;
-  const trace={type:'surface',x:VIEW.X,y:VIEW.Y,z,colorscale:VIEW.kind==='delta'?deltaScale():heatScale(),showscale:true,hovertemplate:hov,
-    colorbar:{thickness:10,len:0.65,title:{text:L.z,side:'right'},tickfont:{size:10}}};
-  if(VIEW.kind==='delta'){const m=Math.max(0.01,...z.flat().filter(v=>v!==null).map(Math.abs));trace.cmin=-m;trace.cmax=m}
-  Plotly.react('plot3d',[trace],{
-    margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
-    scene:{bgcolor:'transparent',camera:CAM||{eye:{x:1.6,y:1.5,z:0.9}},
-      xaxis:{title:{text:L.x,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(28,27,25,.7)'},
-      yaxis:{title:{text:L.y,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(24,23,21,.7)'},
-      zaxis:{title:{text:L.z,font:{size:10}},color:'#7a7874',gridcolor:'#2e2c29',showbackground:true,backgroundcolor:'rgba(20,19,17,.7)'},
-      aspectratio:{x:1.2,y:1,z:0.65}},
-    showlegend:false,font:{family:'Inter,sans-serif',color:'#7a7874'}
-  },{responsive:true,displaylogo:false,displayModeBar:false}).then(g=>{if(!g._camHook){g._camHook=1;g.on('plotly_relayout',ev=>{if(ev['scene.camera'])CAM=ev['scene.camera']})}});
+$('#evRow').onchange=()=>{const r=+$('#evRow').value;st.sel={r,g:ROWS[r].gears.includes(st.sel?.g)?st.sel.g:ROWS[r].gears[0]};drawOut();drawEvents()};
+$('#evGear').onchange=()=>{st.sel={r:+$('#evRow').value,g:+$('#evGear').value};drawOut();drawEvents()};
+function drawEvents(){
+  if(!st.res)return;
+  if(!st.sel){const first=Object.values((st.act||st.res).cells).find(c=>c.ev.length);if(first)st.sel={r:ROWS.indexOf(first.row),g:first.g};else st.sel={r:0,g:1}}
+  fillEvSel();
+  const R=st.act||st.res,row=ROWS[st.sel.r],g=st.sel.g,c=R.cells[row.key+g],B=base();
+  const baseV=B?B[st.sel.r][gcol(g)]:NaN;
+  $('#evSum').textContent=`${row.label} · gear ${g}`;
+  if(!c||!c.ev.length){$('#evInfo').textContent='No events for this cell.';if(typeof Plotly!=='undefined')Plotly.purge('evPlot');$('#evPlot').innerHTML='<div class="empty">No events for this cell in the runs in result.</div>';$('#evLegend').innerHTML='';return}
+  /* every event, whole shift: from in the gear it leaves to settled in the gear it goes to (+15 ms each side), one trace with gaps */
+  const X=[],Y=[],TX=[],pad=0.015,lim=0.3,band=cfg.A.band;
+  for(const e of c.ev){
+    const ri=R.runs[e.run],run=st.runs.find(r=>r.file===ri.name);if(!run||!run._tv)continue;const[t,v]=run._tv;
+    const cg=ri.centres[g],cm=ri.centres[c.m],from=row.dis?cg:cm,to=row.dis?cm:cg;
+    let a=e.i0;while(a>0&&t[e.i0]-t[a]<lim&&!(Math.abs(v[a]-from)<band))a--;const ta=t[a]-pad;while(a>0&&t[a-1]>=ta)a--;
+    let b=e.i1;while(b<t.length-1&&t[b]-t[e.i1]<lim&&!(Math.abs(v[b]-to)<band))b++;const tb=t[b]+pad;while(b<t.length-1&&t[b+1]<=tb)b++;
+    const nm=stem(ri.name);
+    for(let i=a;i<=b;i++){if(isNaN(v[i]))continue;X.push((t[i]-t[e.i0])*1000);Y.push(v[i]);TX.push(nm)}
+    X.push(null);Y.push(null);TX.push('');
+  }
+  const tr=[{type:'scattergl',mode:'lines',x:X,y:Y,text:TX,connectgaps:false,line:{width:1,color:'rgba(79,152,163,.55)'},hovertemplate:'%{text}<br>%{x:.0f} ms · %{y:.0f} mV<extra></extra>',showlegend:false}];
+  const xs=X.filter(x=>x!==null),x0=Math.min(...xs),x1=Math.max(...xs);
+  const hl=(y,color,dash,name)=>isNaN(y)?null:{type:'scatter',mode:'lines',x:[x0,x1],y:[y,y],line:{color,width:1.6,dash},name,hovertemplate:`${name}: %{y:.0f} mV<extra></extra>`};
+  const edge=c.cn+c.mean,mid=c.cn+row.off*c.half;
+  const lines=[hl(c.cn,'#4fc87a','dot','Centreline gear '+g),hl(mid,'#b48ce6','dash','Mid-travel'),hl(edge,'#fdab43','dash','Learned edge'),hl(baseV,'#7c8086','dot','Base map'),hl(c.thr,'#ff7f7f','solid','Learned threshold')].filter(Boolean);
+  if(typeof Plotly==='undefined'){$('#evPlot').innerHTML='<div class="empty">Plot library not loaded (no internet?)</div>'}
+  else Plotly.react('evPlot',[...tr,...lines],{
+    height:420,margin:{l:56,r:14,t:8,b:40},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+    xaxis:{title:{text:'Time from event start [ms]',font:{size:11}},color:'#7c8086',gridcolor:'#2d3034',zeroline:false},
+    yaxis:{title:{text:'Barrel position [mV]',font:{size:11}},color:'#7c8086',gridcolor:'#2d3034',zeroline:false},
+    showlegend:false,font:{family:'Inter,sans-serif',color:'#7c8086',size:11},hovermode:'closest'
+  },{responsive:true,displaylogo:false,displayModeBar:false});
+  $('#evInfo').textContent=`${c.ev.length} event${c.ev.length===1?'':'s'} · edge ${edge.toFixed(1)} mV (σ ${isNaN(c.sd)?'–':c.sd.toFixed(1)}) · ${isNaN(c.thr)?'not learned: '+c.why:'threshold '+c.thr.toFixed(1)+' mV'}`;
+  const sw=(col,dash,t)=>`<span><span class="sw" style="background:${dash?'transparent':col};border-top:2px ${dash||'solid'} ${col};height:0;width:16px;vertical-align:3px"></span>${t}</span>`;
+  $('#evLegend').innerHTML=sw('rgba(79,152,163,.8)','','Barrel, one line per event')+sw('#fdab43','dashed','Learned edge')+sw('#ff7f7f','','Learned threshold')+sw('#7c8086','dotted','Base map')+sw('#4fc87a','dotted','Centreline')+sw('#b48ce6','dashed','Mid-travel');
 }
-$('#show3d').onchange=()=>{plot3d();setTimeout(()=>{try{Plotly.Plots.resize('plot3d')}catch{}},60)};
-$('#heat').onchange=drawOut;$('#camReset').onclick=()=>{CAM=null;plot3d()};
-/* hand the shown map to the Map Editor on this site; also copied to the clipboard */
+
+/* ---------- output ---------- */
+const tsv=sep=>{if(!st.out)return'';const d=cfg.P.dec;return['',...GEARS].join(sep)+'\n'+st.out.M.map((r,a)=>[a+1,...r.map(v=>Number(v).toFixed(d))].join(sep)).join('\n')};
+$('#btnCopy').onclick=()=>navigator.clipboard.writeText(tsv('\t')).then(()=>{const f=$('#copiedFlag');f.classList.add('show');setTimeout(()=>f.classList.remove('show'),1800)});
+$('#btnCsv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tsv(';')],{type:'text/csv'}));a.download='GBX_UGearBarrel_mV_MapTab_learned.csv';a.click()};
 $('#btnEditor').onclick=()=>{
-  if(!VIEW)return;const text=tsv('\t');
-  try{localStorage.setItem('hmsg.mapeditor.import',JSON.stringify({t:Date.now(),text,dec:cfg.C.dec,name:VIEW.name,from:'WG Pre-Control Optimiser',lbl:{x:'NEng (rpm)',y:'Airflow (kg/h)',z:VIEW.ztitle}}))}catch{}
+  if(!st.out)return;const text=tsv('\t');
+  try{localStorage.setItem('hmsg.mapeditor.import',JSON.stringify({t:Date.now(),text,dec:cfg.P.dec,name:'GBX_UGearBarrel_mV_MapTab',from:'Gearbox Barrel Learner',lbl:{x:'Gear',y:'Row',z:'Barrel position [mV]'}}))}catch{}
   navigator.clipboard?.writeText(text).catch(()=>{});
   window.open('https://ch-hmsg.github.io/HMSG-LMDh-Operations-Planner/map-editor.html','_blank');
   status('Opened in Map Editor · also copied, press Ctrl+V there if it opens empty','ok');
 };
-const tsv=sep=>!VIEW?'':['',...VIEW.X].join(sep)+'\n'+VIEW.Y.map((y,a)=>[y,...VIEW.G[a].map(VIEW.fmt)].join(sep)).join('\n');
-$('#btnCopy').onclick=()=>navigator.clipboard.writeText(tsv('\t')).then(()=>{const f=$('#copiedFlag');f.classList.add('show');setTimeout(()=>f.classList.remove('show'),1800)});
-$('#btnCsv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tsv(';')],{type:'text/csv'}));a.download=`WGFF_${cfg.C.combine?'both':'Bnk'+st.bank}_${st.view}.csv`;a.click()};
 
 /* ---------- frame ---------- */
 $('#btnOpen').onclick=()=>$('#files').click();$('#files').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
@@ -1269,8 +1334,9 @@ document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.
 $('#namesBtn').onclick=e=>{e.stopPropagation();$('#namesPop').hidden=!$('#namesPop').hidden};
 document.addEventListener('click',e=>{if(!e.target.closest('.popw'))$('#namesPop').hidden=true});
 $('#teamRead').onclick=loadTeamNames;
-$('#tokenSave').onclick=()=>{const v=$('#token').value.trim();try{v?localStorage.setItem('wgff.token',v):localStorage.removeItem('wgff.token')}catch{}$('#token').value='';loadTeamNames()};
+$('#tokenSave').onclick=()=>{const v=$('#token').value.trim();try{v?localStorage.setItem('gbl.token',v):localStorage.removeItem('gbl.token')}catch{}$('#token').value='';loadTeamNames()};
 $('#importNames').onclick=()=>$('#namesFile').click();$('#namesFile').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=''};
 (async()=>{bind();renderMap();renderRuns();renderRoles();ready();await loadLocalNames();renderNames();if(teamToken())loadTeamNames()})();
+
 </script>
 </body></html>
