@@ -459,7 +459,9 @@
       "engineAssignments": [
         {
           "engine": "01C",
-          "notes": "W19 - Finished: 4938.7 km"
+          "notes": "W19 - Finished: 4938.7 km",
+          "chassis": "16",
+          "actKm": 4938.7
         },
         {
           "engine": "14A",
@@ -467,7 +469,9 @@
         },
         {
           "engine": "15A",
-          "notes": "W19 - Finished: 4954.8 km"
+          "notes": "W19 - Finished: 4954.8 km",
+          "chassis": "21",
+          "actKm": 4954.8
         },
         {
           "engine": "16A",
@@ -532,14 +536,13 @@
           "engine": "14A",
           "notes": "Start: 0 km - Expected Finish: 1800 km",
           "chassis": "21",
-          "expKmOverride": 1800,
           "actKm": 1602
         },
         {
           "engine": "16A",
           "notes": "Start: 0 km - Expected Finish: 1800 km",
-          "expKmOverride": 1800,
-          "actKm": 1588
+          "actKm": 1588,
+          "chassis": "16"
         },
         {
           "engine": "17A",
@@ -607,11 +610,15 @@
       "engineAssignments": [
         {
           "engine": "14A",
-          "notes": "Start: 1800 km - Expected Finish: 3600 km"
+          "notes": "Start: 1800 km - Expected Finish: 3600 km",
+          "chassis": "21",
+          "actKm": 1772.7
         },
         {
           "engine": "16A",
-          "notes": "Start: 1800 km - Expected Finish: 3600 km"
+          "notes": "Start: 1800 km - Expected Finish: 3600 km",
+          "chassis": "16",
+          "actKm": 1019.6
         },
         {
           "engine": "17A",
@@ -1186,7 +1193,10 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 3340 km - Finished : 4438.8 km. New oil tank and airbox"
+          "notes": "Start: 3340 km - Finished : 4438.8 km. New oil tank and airbox",
+          "startKmOverride": 3340.6,
+          "actKm": 1098.2,
+          "chassis": "15"
         },
         {
           "engine": "14A",
