@@ -69,7 +69,18 @@
     ],
     "transportMethods": []
   },
-  "chassisMaster": [],
+  "chassisMaster": [
+    {
+      "id": "15",
+      "status": "Test",
+      "notes": "TCar1"
+    },
+    {
+      "id": "22",
+      "status": "Test",
+      "notes": "TCar2"
+    }
+  ],
   "engineMaster": [
     {
       "id": "01C",
@@ -1430,11 +1441,18 @@
     },
     {
       "id": "E_b3negrj",
-      "chassisAssignments": [],
+      "chassisAssignments": [
+        {
+          "chassis": "15",
+          "status": "Test",
+          "engine": "",
+          "notes": ""
+        }
+      ],
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 5600km*"
+          "notes": "Start: 5600km* - End: 7000km*"
         },
         {
           "engine": "14A",
