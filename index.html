@@ -58,13 +58,18 @@ tr.clickable{cursor:pointer;}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:18px;}
 .flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
 label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;margin-top:10px;}
-input[type=text],input[type=date],input[type=email],select,textarea{
+input[type=text],input[type=date],input[type=email],input[type=number],select,textarea{
   width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;
 }
 textarea{resize:vertical;min-height:50px;}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
 .form-row.three{grid-template-columns:1fr 1fr 1fr;}
 .subtable-wrap{border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:8px;background:var(--panel2);}
+.km-table td,.km-table th{padding:5px 5px;}
+.km-table input,.km-table select{padding:5px 6px;font-size:12px;}
+input.km-in{width:82px;}
+input.km-missing{border-color:var(--warn)!important;box-shadow:0 0 0 1px var(--warn);}
+.km-banner{border:1px solid var(--warn);color:var(--warn);background:rgba(253,171,67,.08);border-radius:6px;padding:6px 10px;margin-top:8px;font-size:12px;}
 .avatar{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;font-weight:700;margin-right:5px;}
 
 /* modal */
@@ -330,7 +335,7 @@ body.locked-mode #addEngineBtn{display:none !important;}
     </div>
     <div class="card">
       <label>Engine Master</label>
-      <table><thead><tr><th>Engine ID</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody id="engineMasterBody"></tbody></table>
+      <table><thead><tr><th>Engine ID</th><th>Status</th><th>Base km</th><th>Current km</th><th>Notes</th><th></th></tr></thead><tbody id="engineMasterBody"></tbody></table>
       <button class="btn small" id="addEngineBtn" style="margin-top:8px;">+ Add Engine</button>
     </div>
   </section>
@@ -800,6 +805,95 @@ function leaveTypeLabel(t){ return t==='Annual' ? 'Holiday' : t; }
 function leaveClass(l){ return (l&&l.leaveType==='Annual') ? 'type-leave-holiday' : 'type-leave-other'; }
 function eventEngines(e){ return (e.engineAssignments||[]).map(ea=>ea.engine).filter(Boolean); }
 
+/* ---------- ENGINE KM ----------
+   Per event: expKm = expected km for running engines (engine assigned to a chassis).
+   Per engine assignment: chassis ('' = spare), actKm (distance covered at the event),
+   startKmOverride / expKmOverride (manual fixes, blank = calculated).
+   Chain per engine by event date: start = previous event finish (actual if entered, else expected),
+   first event starts at Engine Master baseKm. Dyno / PU Transport events do not count km. */
+const KM_ZERO_TYPES = ['Dyno','PU Transport'];
+let _kmCache = null;
+function kmNum(v){ if(v===undefined||v===null||v==='') return null; const n=parseFloat(v); return isFinite(n)?n:null; }
+function fmtKm(v){ if(v===null||v===undefined) return ''; const r=Math.round(v*10)/10; return Number.isInteger(r)?String(r):r.toFixed(1); }
+function kmCounted(ev){ return !KM_ZERO_TYPES.includes(ev.eventType); }
+function computeEngineKm(){
+  const byKey={}, current={}, warn={}, chain={};
+  DATA.engineMaster.forEach(en=>{ const b=kmNum(en.baseKm)||0; chain[en.id]=b; current[en.id]=b; });
+  const evs = DATA.events.slice().sort((a,b)=>(a.startDate||'').localeCompare(b.startDate||'') || (a.endDate||'').localeCompare(b.endDate||'') || (a.eventCode||'').localeCompare(b.eventCode||''));
+  evs.forEach(ev=>{
+    const counted = kmCounted(ev);
+    const evExp = kmNum(ev.expKm) || 0;
+    const completed = ev.status==='Completed';
+    (ev.engineAssignments||[]).forEach((ea,i)=>{
+      if(!ea.engine) return;
+      const prev = (ea.engine in chain) ? chain[ea.engine] : 0;
+      const running = !!ea.chassis;
+      if(!counted){ byKey[ev.id+'|'+i] = {counted:false, running, start:prev, finish:prev}; return; }
+      const startOv = kmNum(ea.startKmOverride);
+      const start = startOv!==null ? startOv : prev;
+      const expAuto = running ? evExp : 0;
+      const expOv = kmNum(ea.expKmOverride);
+      const exp = expOv!==null ? expOv : expAuto;
+      const act = kmNum(ea.actKm);
+      const finish = start + (act!==null ? act : exp);
+      const missingActual = completed && act===null && (running || exp!==0);
+      byKey[ev.id+'|'+i] = {counted:true, running, start, startAuto:prev, exp, expAuto, act, finish, isActual:act!==null, completed, missingActual};
+      chain[ea.engine] = finish;
+      if(completed){ current[ea.engine] = finish; if(missingActual) warn[ea.engine]=true; }
+    });
+  });
+  return {byKey, current, warn};
+}
+function engineKmParts(e){
+  const km = _kmCache || computeEngineKm();
+  return (e.engineAssignments||[]).map((ea,i)=>({ea, r:km.byKey[e.id+'|'+i]})).filter(x=>x.ea.engine);
+}
+function engineCalLabel(e){
+  return engineKmParts(e).map(({ea,r})=> (r && r.counted && (r.running || r.finish!==r.start)) ? `${ea.engine}→${fmtKm(r.finish)}km` : ea.engine).join('/');
+}
+function engineCalTitle(e){
+  const parts = engineKmParts(e);
+  if(!parts.length) return '';
+  return ' | Engines: ' + parts.map(({ea,r})=>{
+    if(!r || !r.counted) return ea.engine;
+    const role = r.running ? `ch${ea.chassis}` : 'spare';
+    return `${ea.engine} (${role}) ${fmtKm(r.start)}→${fmtKm(r.finish)}km ${r.isActual?'actual':'expected'}`;
+  }).join(', ');
+}
+function kmFinishCell(r){ return `${fmtKm(r.finish)} km <span class="muted">${r.isActual?'actual':'exp.'}</span>`; }
+function updateEngineKm(eventId,i,field,value){
+  const ea = findEvent(eventId).engineAssignments[i];
+  if(field==='chassis'){ if(value) ea.chassis=value; else delete ea.chassis; }
+  else { const n=kmNum(value); if(n===null) delete ea[field]; else ea[field]=n; }
+  saveData(); render(); refreshEventKm(eventId);
+}
+function refreshEventKm(eventId){
+  const ev = findEvent(eventId); if(!ev) return;
+  const km = computeEngineKm();
+  let missing = false;
+  ev.engineAssignments.forEach((ea,i)=>{
+    const r = km.byKey[eventId+'|'+i]; if(!r || !r.counted) return;
+    if(r.missingActual) missing = true;
+    const s=document.getElementById(`km_s_${eventId}_${i}`); if(s){ s.placeholder=fmtKm(r.startAuto); s.title='Calculated: '+fmtKm(r.startAuto)+' km. Blank = use calculated.'; }
+    const x=document.getElementById(`km_e_${eventId}_${i}`); if(x){ x.placeholder=fmtKm(r.expAuto); x.title='Calculated: '+fmtKm(r.expAuto)+' km. Blank = use calculated.'; }
+    const a=document.getElementById(`km_a_${eventId}_${i}`); if(a) a.classList.toggle('km-missing', r.missingActual);
+    const f=document.getElementById(`km_f_${eventId}_${i}`); if(f) f.innerHTML=kmFinishCell(r);
+  });
+  const b=document.getElementById('km_banner_'+eventId); if(b) b.style.display = missing ? '' : 'none';
+}
+function updateEngineBaseKm(i,val){
+  const en = DATA.engineMaster[i]; const n = kmNum(val);
+  if(n===null) delete en.baseKm; else en.baseKm = n;
+  saveData(); refreshEngineCurrentKm(); renderCalendar();
+}
+function refreshEngineCurrentKm(){
+  const km = computeEngineKm();
+  DATA.engineMaster.forEach(en=>{ const c=document.getElementById('em_cur_'+en.id); if(c) c.innerHTML = engineCurrentCell(en.id, km); });
+}
+function engineCurrentCell(id, km){
+  return `${fmtKm(km.current[id])} km` + (km.warn[id] ? ' <span style="color:var(--warn);" title="A completed event has no actual km, its expected km is used">&#9888;</span>' : '');
+}
+
 function openModal(html){
   document.getElementById('modalContent').innerHTML = html;
   document.getElementById('overlay').classList.add('show');
@@ -878,12 +972,33 @@ function showEventDetail(id){
       <td><button class="btn danger small" onclick="removeChassisAssign('${id}',${i})">Remove</button></td>
     </tr>`).join('');
 
-  const engineOnlyRows = ev.engineAssignments.map((ea,i)=>`
-    <tr>
+  const kmOn = kmCounted(ev);
+  const km = computeEngineKm();
+  let kmMissing = false;
+  const engineOnlyRows = ev.engineAssignments.map((ea,i)=>{
+    const notesTd = `<td><input type="text" value="${ea.notes||''}" onchange="updateEngineAssign('${id}',${i},'notes',this.value)"></td>`;
+    const removeTd = `<td><button class="btn danger small" onclick="removeEngineAssign('${id}',${i})">Remove</button></td>`;
+    const r = km.byKey[id+'|'+i];
+    if(!kmOn || !r || !r.counted) return `<tr><td>${ea.engine}</td>${notesTd}${removeTd}</tr>`;
+    if(r.missingActual) kmMissing = true;
+    const chIds = DATA.chassisMaster.map(c=>c.id);
+    if(ea.chassis && !chIds.includes(ea.chassis)) chIds.push(ea.chassis);
+    const chSel = `<select style="min-width:76px;" onchange="updateEngineKm('${id}',${i},'chassis',this.value)"><option value="">Spare</option>${chIds.map(c=>`<option value="${c}" ${c===ea.chassis?'selected':''}>${c}</option>`).join('')}</select>`;
+    const ov = v => (v===undefined||v===null) ? '' : v;
+    return `<tr>
       <td>${ea.engine}</td>
-      <td><input type="text" value="${ea.notes||''}" onchange="updateEngineAssign('${id}',${i},'notes',this.value)"></td>
-      <td><button class="btn danger small" onclick="removeEngineAssign('${id}',${i})">Remove</button></td>
-    </tr>`).join('');
+      <td>${chSel}</td>
+      <td><input type="number" step="0.1" class="km-in" id="km_s_${id}_${i}" value="${ov(ea.startKmOverride)}" placeholder="${fmtKm(r.startAuto)}" title="Calculated: ${fmtKm(r.startAuto)} km. Blank = use calculated." onchange="updateEngineKm('${id}',${i},'startKmOverride',this.value)"></td>
+      <td><input type="number" step="0.1" class="km-in" id="km_e_${id}_${i}" value="${ov(ea.expKmOverride)}" placeholder="${fmtKm(r.expAuto)}" title="Calculated: ${fmtKm(r.expAuto)} km. Blank = use calculated." onchange="updateEngineKm('${id}',${i},'expKmOverride',this.value)"></td>
+      <td><input type="number" step="0.1" min="0" class="km-in${r.missingActual?' km-missing':''}" id="km_a_${id}_${i}" value="${ov(ea.actKm)}" placeholder="&mdash;" title="Distance covered by this engine at this event" onchange="updateEngineKm('${id}',${i},'actKm',this.value)"></td>
+      <td id="km_f_${id}_${i}" style="white-space:nowrap;">${kmFinishCell(r)}</td>
+      ${notesTd}${removeTd}
+    </tr>`;
+  }).join('');
+  const engineHead = kmOn
+    ? '<th>Engine</th><th>Chassis</th><th>Start km</th><th>Expected km</th><th>Actual km</th><th>Finish</th><th>Notes</th><th></th>'
+    : '<th>Engine</th><th>Notes</th><th></th>';
+  const engineCols = kmOn ? 8 : 3;
 
   const attRows = ev.attendance.map((a,i)=>{
     const p = findPerson(a.person);
@@ -901,7 +1016,7 @@ function showEventDetail(id){
   const html = `
     <span class="close" onclick="closeModal()">&times;</span>
     <h2>${ev.eventCode} &mdash; ${ev.name}</h2>
-    <div class="muted" style="margin-bottom:10px;">${ev.eventType} | ${ev.startDate} &rarr; ${ev.endDate} | ${ev.location} | <span class="badge ${statusBadgeClass(ev.status)}">${ev.status}</span></div>
+    <div class="muted" style="margin-bottom:10px;">${ev.eventType} | ${ev.startDate} &rarr; ${ev.endDate} | ${ev.location} | <span class="badge ${statusBadgeClass(ev.status)}">${ev.status}</span>${kmOn ? ` | Expected: ${kmNum(ev.expKm)!==null ? fmtKm(kmNum(ev.expKm))+' km' : '&mdash;'}` : ''}</div>
     <div class="filters" style="margin-bottom:14px;">
       <button class="btn secondary small" onclick="showEventForm('${id}')">Edit Event Details</button>
       <button class="btn danger small" onclick="deleteEvent('${id}')">Delete Event</button>
@@ -921,8 +1036,10 @@ function showEventDetail(id){
         <select id="addEngineSelect_${id}">${engineOpts}</select>
         <button class="btn small" onclick="addEngineAssign('${id}')">+ Add Engine</button>
       </div>
-      <table style="margin-top:8px;"><thead><tr><th>Engine</th><th>Notes</th><th></th></tr></thead>
-      <tbody>${engineOnlyRows || '<tr><td colspan="3" class="muted">No engine-only assignments.</td></tr>'}</tbody></table>
+      <div class="km-banner" id="km_banner_${id}" style="${kmMissing?'':'display:none;'}">&#9888; Event completed: enter the actual km per engine (distance covered at this event). Until then the expected km is used.</div>
+      <table class="${kmOn?'km-table':''}" style="margin-top:8px;"><thead><tr>${engineHead}</tr></thead>
+      <tbody>${engineOnlyRows || `<tr><td colspan="${engineCols}" class="muted">No engine-only assignments.</td></tr>`}</tbody></table>
+      ${kmOn ? '' : '<div class="muted" style="margin-top:6px;font-size:11px;">km are not counted for Dyno / PU Transport events.</div>'}
     </div>
 
     <div class="subtable-wrap">
@@ -955,6 +1072,10 @@ function showEventForm(id){
       <div><label>Start Date</label><input type="date" id="f_startDate" value="${ev.startDate}"></div>
       <div><label>End Date</label><input type="date" id="f_endDate" value="${ev.endDate}"></div>
     </div>
+    <div class="form-row">
+      <div><label>Expected km (running engines)</label><input type="number" step="0.1" min="0" id="f_expKm" value="${kmNum(ev.expKm)!==null?kmNum(ev.expKm):''}" placeholder="0"></div>
+      <div></div>
+    </div>
     <label>Notes</label><textarea id="f_notes">${ev.notes||''}</textarea>
     <div style="margin-top:16px;display:flex;gap:8px;">
       <button class="btn" onclick="saveEventForm('${id||''}')">Save</button>
@@ -975,6 +1096,9 @@ function saveEventForm(id){
     status:document.getElementById('f_status').value, location:document.getElementById('f_location').value,
     startDate, endDate, notes:document.getElementById('f_notes').value
   };
+  const expKmVal = kmNum(document.getElementById('f_expKm').value);
+  payload.expKm = expKmVal===null ? '' : expKmVal;
+  const prevStatus = id ? findEvent(id).status : null;
   if(id){
     Object.assign(findEvent(id), payload);
   } else {
@@ -983,6 +1107,9 @@ function saveEventForm(id){
     id = newId;
   }
   saveData(); render(); showEventDetail(id);
+  if(payload.status==='Completed' && prevStatus!=='Completed'){
+    const m = document.querySelector('#modalContent input.km-missing'); if(m) m.focus();
+  }
 }
 function deleteEvent(id){
   if(!confirm('Delete this event and all its assignments/attendance?')) return;
@@ -1264,10 +1391,10 @@ function dayCellContent(ds){
   const evs = eventsOnDate(ds);
   const lvs = leaveOnDate(ds);
   let html = evs.map(e=>{
-    const engines = eventEngines(e).join('/');
+    const engines = engineCalLabel(e);
     const peopleInit = (e.attendance||[]).map(a=>{const p=findPerson(a.person); return p?initials(p.name):null;}).filter(Boolean).join(' ');
     const label = [e.eventCode, engines, peopleInit].filter(Boolean).join(' &middot; ');
-    return `<div class="cal-event ${typeClass(e.eventType)}" style="${typeInlineStyle(e.eventType)}" title="${e.name}${engines?' | Engines: '+engines:''}" onclick="event.stopPropagation();showEventDetail('${e.id}')">${label}</div>`;
+    return `<div class="cal-event ${typeClass(e.eventType)}" style="${typeInlineStyle(e.eventType)}" title="${e.name}${engineCalTitle(e)}" onclick="event.stopPropagation();showEventDetail('${e.id}')">${label}</div>`;
   }).join('');
 
   DATA.events.forEach(e=>{
@@ -1304,7 +1431,7 @@ function timelineItemsForMonth(year, month){
 
   DATA.events.forEach(e=>{
     const segs = eventTravelSegments(e);
-    const engines = eventEngines(e).join('/');
+    const engines = engineCalLabel(e);
     const peopleInit = (e.attendance||[]).map(a=>{const p=findPerson(a.person); return p?initials(p.name):null;}).filter(Boolean).join(' ');
     const mainLabel = [e.eventCode, engines, peopleInit].filter(Boolean).join(' \u00b7 ');
     const bars = [];
@@ -1315,7 +1442,7 @@ function timelineItemsForMonth(year, month){
     });
 
     const mainClip = clip(e.startDate, e.endDate);
-    if(mainClip) bars.push({startDay:mainClip.startDay, endDay:mainClip.endDay, cls:typeClass(e.eventType), style:typeInlineStyle(e.eventType), label:mainLabel, title:e.name+(engines?' | Engines: '+engines:''), onclick:`showEventDetail('${e.id}')`});
+    if(mainClip) bars.push({startDay:mainClip.startDay, endDay:mainClip.endDay, cls:typeClass(e.eventType), style:typeInlineStyle(e.eventType), label:mainLabel, title:e.name+engineCalTitle(e), onclick:`showEventDetail('${e.id}')`});
 
     segs.filter(s=>s.direction==='back').forEach(s=>{
       const c = clip(s.start, s.end);
@@ -1389,6 +1516,7 @@ function renderCalendarLegend(){
      <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:var(--weekend-shade);border:1px solid var(--border);">Weekend / Bank Holiday</span>`;
 }
 function renderCalendar(){
+  _kmCache = computeEngineKm();
   renderCalendarLegend();
   const label = document.getElementById('calLabel');
   const container = document.getElementById('calContainer');
@@ -1418,6 +1546,7 @@ function renderCalendar(){
     for(let m=0;m<12;m++){ html += monthTimelineHTML(year, m); }
     html += '</div>'; container.innerHTML = html;
   }
+  _kmCache = null;
 }
 document.querySelectorAll('.cal-modes button').forEach(btn=>{
   btn.addEventListener('click', ()=>{ document.querySelectorAll('.cal-modes button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); calMode=btn.dataset.mode; renderCalendar(); });
@@ -1445,9 +1574,12 @@ function renderAdmin(){
     <td><select onchange="updateChassisMaster(${i},'status',this.value)">${DATA.referenceData.chassisStatuses.map(s=>`<option ${s===c.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td><input type="text" value="${c.notes||''}" onchange="updateChassisMaster(${i},'notes',this.value)"></td>
     <td><button class="btn danger small" onclick="removeChassisMaster(${i})">Delete</button></td></tr>`).join('');
+  const kmAll = computeEngineKm();
   document.getElementById('engineMasterBody').innerHTML = DATA.engineMaster.map((e,i)=>`
     <tr><td>${e.id}</td>
     <td><select onchange="updateEngineMaster(${i},'status',this.value)">${DATA.referenceData.chassisStatuses.map(s=>`<option ${s===e.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td><input type="number" step="0.1" min="0" style="width:100px;" value="${kmNum(e.baseKm)!==null?kmNum(e.baseKm):''}" placeholder="0" onchange="updateEngineBaseKm(${i},this.value)"></td>
+    <td id="em_cur_${e.id}" style="white-space:nowrap;">${engineCurrentCell(e.id, kmAll)}</td>
     <td><input type="text" value="${e.notes||''}" onchange="updateEngineMaster(${i},'notes',this.value)"></td>
     <td><button class="btn danger small" onclick="removeEngineMaster(${i})">Delete</button></td></tr>`).join('');
 }
