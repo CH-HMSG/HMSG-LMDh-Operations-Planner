@@ -1057,7 +1057,8 @@
         },
         {
           "engine": "22A",
-          "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race"
+          "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race",
+          "expKmOverride": 5600
         }
       ],
       "attendance": [],
