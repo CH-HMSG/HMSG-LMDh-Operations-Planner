@@ -743,15 +743,19 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 4600 km - Expected Finish: 5600 km"
+          "notes": "Start: 4600 km - Expected Finish: 5600 km",
+          "expKmOverride": 1000,
+          "chassis": "15"
         },
         {
           "engine": "14A",
-          "notes": "Start: 3600 km - Expected Finish: 8600 km"
+          "notes": "Start: 3600 km - Expected Finish: 3600 km"
         },
         {
           "engine": "16A",
-          "notes": "Spare - Start: 3600 km - Expected Finish: 3600 km"
+          "notes": "Spare - Start: 3600 km - Expected Finish: 8600 km",
+          "expKmOverride": 5000,
+          "chassis": "22"
         }
       ],
       "attendance": [
@@ -1362,7 +1366,17 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start : 4438.8km New oil tank and airbox"
+          "notes": "Start : 4438.8km New oil tank and airbox",
+          "chassis": "15"
+        },
+        {
+          "engine": "14A",
+          "notes": ""
+        },
+        {
+          "engine": "16A",
+          "notes": "",
+          "chassis": "22"
         }
       ],
       "attendance": [
@@ -1400,7 +1414,8 @@
       "location": "Le Castellet",
       "startDate": "2026-12-09",
       "endDate": "2026-12-10",
-      "notes": "Fire-Up 09.Dec / skdn 10.Dec"
+      "notes": "Fire-Up 09.Dec / skdn 10.Dec",
+      "expKm": 250
     },
     {
       "id": "E_3yyo8b9",
