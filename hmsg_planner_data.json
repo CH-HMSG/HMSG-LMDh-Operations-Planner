@@ -269,11 +269,13 @@
       "engineAssignments": [
         {
           "engine": "01C",
-          "notes": "1659.0km"
+          "notes": "1659.0km",
+          "actKm": 1659
         },
         {
           "engine": "15A",
-          "notes": "1663.3km"
+          "notes": "1663.3km",
+          "actKm": 1663.3
         }
       ],
       "attendance": [
@@ -319,11 +321,15 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "W17 - Wed. 29th - Start: 1308.1km - "
+          "notes": "W17 - Wed. 29th - Start: 1308.1km - ",
+          "startKmOverride": 1308.1,
+          "actKm": 964.8
         },
         {
           "engine": "11A",
-          "notes": "W19 - Fri. 31st - Start: 5518.5kM - "
+          "notes": "W19 - Fri. 31st - Start: 5518.5kM - ",
+          "startKmOverride": 5518.5,
+          "actKm": 1014.4
         }
       ],
       "attendance": [
@@ -356,7 +362,8 @@
       "engineAssignments": [
         {
           "engine": "01C",
-          "notes": " W19 - Start: 1659.0 km - Finished : 3224.7 km"
+          "notes": " W19 - Start: 1659.0 km - Finished : 3224.7 km",
+          "actKm": 1714.6
         },
         {
           "engine": "14A",
@@ -364,7 +371,8 @@
         },
         {
           "engine": "15A",
-          "notes": "W17 - Start: 1663.3 km - Finished : 3251.0 km"
+          "notes": "W17 - Start: 1663.3 km - Finished : 3251.0 km",
+          "actKm": 1731
         },
         {
           "engine": "16A",
@@ -427,7 +435,9 @@
       "engineAssignments": [
         {
           "engine": "10A",
-          "notes": "Prime  - "
+          "notes": "Prime  - ",
+          "actKm": 964,
+          "startKmOverride": 6077.5
         },
         {
           "engine": "12A",
@@ -466,7 +476,7 @@
           "engine": "01C",
           "notes": "W19 - Finished: 4938.7 km",
           "chassis": "16",
-          "actKm": 4938.7
+          "actKm": 1565.1
         },
         {
           "engine": "14A",
@@ -476,7 +486,7 @@
           "engine": "15A",
           "notes": "W19 - Finished: 4954.8 km",
           "chassis": "21",
-          "actKm": 4954.8
+          "actKm": 1560.5
         },
         {
           "engine": "16A",
@@ -840,7 +850,8 @@
         },
         {
           "engine": "12A",
-          "notes": "Start: 2273 km - Expected Finish: 3000 km"
+          "notes": "Start: 2273 km - Expected Finish: 3000 km",
+          "actKm": 1067.7
         }
       ],
       "attendance": [
@@ -1146,11 +1157,15 @@
       "chassisAssignments": [],
       "engineAssignments": [
         {
-          "engine": "14A",
+          "engine": "10A",
           "notes": ""
         },
         {
-          "engine": "16A",
+          "engine": "11A",
+          "notes": ""
+        },
+        {
+          "engine": "12A",
           "notes": ""
         }
       ],
@@ -1161,8 +1176,8 @@
           "roleAtEvent": "PU Engineer",
           "activity": "",
           "attendanceStatus": "Planned",
-          "travelToDate": "2026-10-08",
-          "travelFromDate": "2026-10-09",
+          "travelToDate": "2026-10-07",
+          "travelFromDate": "2026-10-08",
           "travelNotes": "",
           "accommodationNotes": "",
           "arrivalStatus": "Not Started",
@@ -1188,7 +1203,8 @@
         },
         {
           "engine": "16A",
-          "notes": ""
+          "notes": "",
+          "actKm": 120.2
         }
       ],
       "attendance": [
