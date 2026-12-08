@@ -76,6 +76,16 @@
       "notes": "TCar1"
     },
     {
+      "id": "16",
+      "status": "Race",
+      "notes": "W19"
+    },
+    {
+      "id": "21",
+      "status": "Race",
+      "notes": "W17"
+    },
+    {
       "id": "22",
       "status": "Test",
       "notes": "TCar2"
@@ -520,11 +530,16 @@
       "engineAssignments": [
         {
           "engine": "14A",
-          "notes": "Start: 0 km - Expected Finish: 1800 km"
+          "notes": "Start: 0 km - Expected Finish: 1800 km",
+          "chassis": "21",
+          "expKmOverride": 1800,
+          "actKm": 1602
         },
         {
           "engine": "16A",
-          "notes": "Start: 0 km - Expected Finish: 1800 km"
+          "notes": "Start: 0 km - Expected Finish: 1800 km",
+          "expKmOverride": 1800,
+          "actKm": 1588
         },
         {
           "engine": "17A",
@@ -583,7 +598,8 @@
       "location": "Barcelona",
       "startDate": "2026-10-14",
       "endDate": "2026-10-18",
-      "notes": ""
+      "notes": "",
+      "expKm": 1800
     },
     {
       "id": "E_lu8qb6b",
@@ -654,7 +670,8 @@
       "location": "Monza",
       "startDate": "2026-11-04",
       "endDate": "2026-11-08",
-      "notes": ""
+      "notes": "",
+      "expKm": 1800
     },
     {
       "id": "E_t1hm3hf",
