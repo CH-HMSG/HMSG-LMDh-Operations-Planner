@@ -1069,7 +1069,7 @@
       "eventType": "Race",
       "status": "Confirmed",
       "location": "LeMans",
-      "startDate": "2027-06-04",
+      "startDate": "2027-06-09",
       "endDate": "2027-06-13",
       "notes": "Prologue: 817km\nRace: 6905km",
       "expKm": ""
@@ -1694,6 +1694,21 @@
       "endDate": "2027-01-20",
       "notes": "Ch22 with engine #16A - static FIA WEC event in Monaco",
       "expKm": ""
+    },
+    {
+      "id": "E_fclkjod",
+      "chassisAssignments": [],
+      "engineAssignments": [],
+      "attendance": [],
+      "eventCode": "270605_LMN",
+      "name": "Le Mans Prologue",
+      "eventType": "Race",
+      "status": "Confirmed",
+      "location": "LeMans",
+      "startDate": "2027-06-04",
+      "endDate": "2027-06-08",
+      "notes": "Prologue: 817km/car",
+      "expKm": 817
     }
   ],
   "leave": [
