@@ -6,7 +6,8 @@
       "Dyno",
       "SKD",
       "FU",
-      "PU Transport"
+      "PU Transport",
+      "Marketing"
     ],
     "eventStatuses": [
       "Draft",
@@ -65,7 +66,8 @@
       "LeMans",
       "Sebring",
       "Imola",
-      "Aragon"
+      "Aragon",
+      "Monaco"
     ],
     "transportMethods": []
   },
@@ -1537,12 +1539,12 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 5600km* - End: 7000km*",
+          "notes": "",
           "chassis": "15"
         },
         {
           "engine": "14A",
-          "notes": "Start: 3375km"
+          "notes": ""
         }
       ],
       "attendance": [],
@@ -1554,7 +1556,7 @@
       "startDate": "2027-01-28",
       "endDate": "2027-01-28",
       "notes": "Software Torque Structure - ch015",
-      "expKm": 1400
+      "expKm": 1438
     },
     {
       "id": "E_t75yrhl",
@@ -1656,6 +1658,34 @@
       "startDate": "2027-04-28",
       "endDate": "2027-04-28",
       "notes": "date and chassis tbc"
+    },
+    {
+      "id": "E_fbp8qv6",
+      "chassisAssignments": [
+        {
+          "chassis": "22",
+          "status": "In-Build",
+          "engine": "",
+          "notes": ""
+        }
+      ],
+      "engineAssignments": [
+        {
+          "engine": "16A",
+          "notes": "",
+          "chassis": "22"
+        }
+      ],
+      "attendance": [],
+      "eventCode": "Monaco",
+      "name": "FIA WEC Event",
+      "eventType": "Marketing",
+      "status": "Draft",
+      "location": "Monaco",
+      "startDate": "2027-01-18",
+      "endDate": "2027-01-20",
+      "notes": "Ch22 with engine #16A - static FIA WEC event in Monaco",
+      "expKm": ""
     }
   ],
   "leave": [
