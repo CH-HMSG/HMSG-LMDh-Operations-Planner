@@ -919,7 +919,7 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": "Entry car17 - Start: 1100km - End: 3700km",
+          "notes": "",
           "chassis": "21"
         },
         {
@@ -928,7 +928,7 @@
         },
         {
           "engine": "19A",
-          "notes": "Entry car19 - Start: 1100km - End: 3700km",
+          "notes": "",
           "chassis": "20"
         },
         {
@@ -944,8 +944,8 @@
       "location": "Qatar",
       "startDate": "2027-03-19",
       "endDate": "2027-03-27",
-      "notes": "",
-      "expKm": 2600
+      "notes": "Prologue: 114 km / car / hour --> \t9h planned 2026, 14h in 2025, 11h in 2024\nRace: 2379 km/car so 3405km total",
+      "expKm": 3405
     },
     {
       "id": "E_8ypddof",
@@ -979,7 +979,7 @@
       "startDate": "2027-04-07",
       "endDate": "2027-04-11",
       "notes": "",
-      "expKm": 1800
+      "expKm": 1595
     },
     {
       "id": "E_fivwldx",
@@ -1013,7 +1013,7 @@
       "startDate": "2027-04-21",
       "endDate": "2027-04-25",
       "notes": "",
-      "expKm": 1800
+      "expKm": 1772
     },
     {
       "id": "E_kstun7d",
@@ -1135,12 +1135,12 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": "Start: 300km* - End: 1100km",
+          "notes": "",
           "chassis": "21"
         },
         {
           "engine": "19A",
-          "notes": "Start: 300km* - End: 1100km",
+          "notes": "",
           "chassis": "20"
         }
       ],
@@ -1153,7 +1153,7 @@
       "startDate": "2027-03-05",
       "endDate": "2027-03-05",
       "notes": "Ch020 + ch021",
-      "expKm": 800
+      "expKm": 995
     },
     {
       "id": "E_puvnoyp",
@@ -1605,7 +1605,8 @@
       "location": "Le Castellet",
       "startDate": "2027-05-05",
       "endDate": "2027-05-05",
-      "notes": "Ch022 - tbc"
+      "notes": "Ch022 - tbc",
+      "expKm": 193
     },
     {
       "id": "E_3lp7gsx",
@@ -1661,7 +1662,8 @@
       "location": "Le Castellet",
       "startDate": "2027-04-28",
       "endDate": "2027-04-28",
-      "notes": "date and chassis tbc"
+      "notes": "date and chassis tbc",
+      "expKm": 193
     },
     {
       "id": "E_fbp8qv6",
