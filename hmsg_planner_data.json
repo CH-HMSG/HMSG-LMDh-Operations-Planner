@@ -1498,7 +1498,8 @@
         {
           "engine": "08A",
           "notes": "Start: 300km* - End: 8000km",
-          "chassis": "15"
+          "chassis": "15",
+          "expKmOverride": 7056
         }
       ],
       "attendance": [],
@@ -1564,18 +1565,21 @@
       "engineAssignments": [
         {
           "engine": "08A",
-          "notes": "Start: 0km - End: 300km - ch15 for Endurance 36h",
-          "chassis": "15"
+          "notes": "ch15 for Endurance 36h",
+          "chassis": "15",
+          "expKmOverride": 193
         },
         {
           "engine": "17A",
-          "notes": "Start: 0km - End: 300km - SKDN Race car",
-          "chassis": "21"
+          "notes": "SKDN Race car",
+          "chassis": "21",
+          "expKmOverride": 193
         },
         {
           "engine": "19A",
-          "notes": "Start: 0km - End: 300km - SKDN Race car",
-          "chassis": "20"
+          "notes": " SKDN Race car",
+          "chassis": "20",
+          "expKmOverride": 193
         }
       ],
       "attendance": [],
