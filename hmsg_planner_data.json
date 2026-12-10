@@ -987,21 +987,21 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": " Start: 5500km* - End: 7300km",
-          "chassis": "21"
+          "notes": ""
         },
         {
           "engine": "18A",
-          "notes": ""
+          "notes": "",
+          "chassis": "21"
         },
         {
           "engine": "19A",
-          "notes": " Start: 5500km* - End: 7300km",
-          "chassis": "20"
+          "notes": ""
         },
         {
           "engine": "20A",
-          "notes": ""
+          "notes": "",
+          "chassis": "20"
         }
       ],
       "attendance": [],
@@ -1048,19 +1048,18 @@
         {
           "engine": "18A",
           "notes": "Start: 1800km* - End: 3600km - Prologue",
-          "expKmOverride": 1800,
-          "chassis": "21"
+          "expKmOverride": 1800
         },
         {
           "engine": "20A",
           "notes": "Start: 1800km* - End: 3600km - Prologue",
-          "expKmOverride": 1800,
-          "chassis": "20"
+          "expKmOverride": 1800
         },
         {
           "engine": "22A",
           "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race",
-          "expKmOverride": 5600
+          "expKmOverride": 5600,
+          "chassis": "21"
         }
       ],
       "attendance": [],
@@ -1072,7 +1071,7 @@
       "startDate": "2027-06-09",
       "endDate": "2027-06-13",
       "notes": "Prologue: 817km\nRace: 6905km",
-      "expKm": ""
+      "expKm": 6905
     },
     {
       "id": "E_3fuaxd4",
@@ -1698,7 +1697,18 @@
     {
       "id": "E_fclkjod",
       "chassisAssignments": [],
-      "engineAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "18A",
+          "notes": "",
+          "chassis": "21"
+        },
+        {
+          "engine": "20A",
+          "notes": "",
+          "chassis": "22"
+        }
+      ],
       "attendance": [],
       "eventCode": "270605_LMN",
       "name": "Le Mans Prologue",
