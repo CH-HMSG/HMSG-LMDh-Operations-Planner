@@ -1039,7 +1039,7 @@
       "startDate": "2027-05-11",
       "endDate": "2027-05-15",
       "notes": "",
-      "expKm": 1800
+      "expKm": 1694
     },
     {
       "id": "E_wmyi1k7",
@@ -1071,7 +1071,8 @@
       "location": "LeMans",
       "startDate": "2027-06-04",
       "endDate": "2027-06-13",
-      "notes": ""
+      "notes": "Prologue: 817km\nRace: 6905km",
+      "expKm": ""
     },
     {
       "id": "E_3fuaxd4",
@@ -1525,7 +1526,8 @@
       "location": "Le Castellet",
       "startDate": "2027-05-25",
       "endDate": "2027-05-26",
-      "notes": "SKDN Le Mans"
+      "notes": "SKDN Le Mans",
+      "expKm": 193
     },
     {
       "id": "E_b3negrj",
