@@ -7,7 +7,8 @@
       "SKD",
       "FU",
       "PU Transport",
-      "Marketing"
+      "Marketing",
+      "Prologue"
     ],
     "eventStatuses": [
       "Draft",
@@ -937,15 +938,15 @@
         }
       ],
       "attendance": [],
-      "eventCode": "270321_QAT",
-      "name": "Pro Qatar + Qatar",
-      "eventType": "Race",
+      "eventCode": "270321_QAT_PROL",
+      "name": "Pro Qatar",
+      "eventType": "Prologue",
       "status": "Confirmed",
       "location": "Qatar",
       "startDate": "2027-03-19",
-      "endDate": "2027-03-27",
+      "endDate": "2027-03-22",
       "notes": "Prologue: 114 km / car / hour --> \t9h planned 2026, 14h in 2025, 11h in 2024\nRace: 2379 km/car so 3405km total",
-      "expKm": 3405
+      "expKm": 1026
     },
     {
       "id": "E_8ypddof",
@@ -1047,18 +1048,15 @@
       "engineAssignments": [
         {
           "engine": "18A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue",
-          "expKmOverride": 1800
+          "notes": "Start: 1800km* - End: 3600km - Prologue"
         },
         {
           "engine": "20A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue",
-          "expKmOverride": 1800
+          "notes": "Start: 1800km* - End: 3600km - Prologue"
         },
         {
           "engine": "22A",
           "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race",
-          "expKmOverride": 5600,
           "chassis": "21"
         }
       ],
@@ -1511,7 +1509,7 @@
       "startDate": "2027-02-25",
       "endDate": "2027-02-26",
       "notes": "36h tbc - ch15",
-      "expKm": 7700
+      "expKm": 7056
     },
     {
       "id": "E_h3kznt0",
@@ -1592,7 +1590,7 @@
       "startDate": "2027-02-17",
       "endDate": "2027-02-17",
       "notes": "015 ahead of endurance test week 08\n020 ahead of season start\n021 ahead of season start",
-      "expKm": 300
+      "expKm": 193
     },
     {
       "id": "E_zc6ekqw",
@@ -1712,13 +1710,47 @@
       "attendance": [],
       "eventCode": "270605_LMN",
       "name": "Le Mans Prologue",
-      "eventType": "Race",
+      "eventType": "Prologue",
       "status": "Confirmed",
       "location": "LeMans",
       "startDate": "2027-06-04",
       "endDate": "2027-06-08",
       "notes": "Prologue: 817km/car",
       "expKm": 817
+    },
+    {
+      "id": "E_ekwun7i",
+      "chassisAssignments": [],
+      "engineAssignments": [
+        {
+          "engine": "17A",
+          "notes": "",
+          "chassis": "21"
+        },
+        {
+          "engine": "18A",
+          "notes": ""
+        },
+        {
+          "engine": "19A",
+          "notes": "",
+          "chassis": "20"
+        },
+        {
+          "engine": "20A",
+          "notes": ""
+        }
+      ],
+      "attendance": [],
+      "eventCode": "270325_QAT_RACE",
+      "name": "Qatar Race",
+      "eventType": "Race",
+      "status": "Confirmed",
+      "location": "Qatar",
+      "startDate": "2027-03-23",
+      "endDate": "2027-03-27",
+      "notes": "",
+      "expKm": 2379
     }
   ],
   "leave": [
