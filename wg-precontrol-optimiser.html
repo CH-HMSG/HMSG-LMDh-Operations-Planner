@@ -241,7 +241,7 @@ table.grid th.corner{font-size:calc(var(--fs,12px) - 1.5px)}
     <div class="note" id="outNote" hidden></div>
     <div class="copybar"><button class="pri" id="btnCopy">Copy map</button><button class="pri" id="btnEditor">Open in Map Editor</button><button class="ghost" id="btnCsv">Download CSV</button><span id="copiedFlag">Copied to clipboard ✓</span><span class="spacer"></span><span class="faint" style="font-size:11.5px" id="outInfo"></span></div>
   </section>
-  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.13 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
+  <footer>HMSG - LMDh WG Pre-Control Optimiser v1.14 runs entirely locally in your browser. No data leaves this page. - Christos Hadjigeorgiou - Power Unit Event Support Engineer</footer>
 </div>
 <script>
 // We are modularizing this manually because the current modularize setting in Emscripten has some issues:
@@ -665,6 +665,268 @@ class Session{
   }
   labels(id){const g=this.groups.get(id);const t=g&&this.txt.get(g[0].conv);return t?t.table:null}
 }
+/* ---------- sessions larger than Chrome can load ----------
+   Chrome refuses to load a file above BIG.from bytes. Those sessions stay on disk: SQLite reads the tables from the file page by page,
+   and the data blocks of a channel are read from the file when the channel is needed. At most BIG.cols + BIG.series bytes of data stay in memory.
+   Tables, block decoding, conversions and merging are the ones of Session above; smaller files do not use this part. */
+const MIB=1048576;
+const BIG=(g=>({from:2145386496,win:48*MIB,...(g>=32?{cols:3000*MIB,series:1500*MIB}:g>=16?{cols:1800*MIB,series:800*MIB}:{cols:1000*MIB,series:500*MIB})}))((typeof navigator!=='undefined'&&navigator.deviceMemory)||8);
+const FILE_GONE='The session file could not be read. It may have been changed, moved or disconnected; open it again.';
+
+/* byte ranges of a file on disk */
+class DiskFile{
+  constructor(file){this.file=file;this.size=file.size;this.url=URL.createObjectURL(file);this.pieces=new Map()}
+  async read(a,b){
+    let u;try{u=new Uint8Array(await this.file.slice(a,b).arrayBuffer())}catch(e){if(e instanceof RangeError)throw e;throw new Error(FILE_GONE)}
+    if(u.length!==b-a)throw new Error(FILE_GONE);return u;
+  }
+  /* the same without waiting, for the places that need the bytes at once */
+  readNow(a,b){
+    const x=new XMLHttpRequest();let s;
+    try{x.open('GET',this.url,false);x.setRequestHeader('Range',`bytes=${a}-${b-1}`);x.overrideMimeType('text/plain; charset=x-user-defined');x.send();s=x.responseText}catch{throw new Error(FILE_GONE)}
+    if(x.status!==206||s.length!==b-a)throw new Error(FILE_GONE);
+    const u=new Uint8Array(s.length);for(let i=0;i<u.length;i++)u[i]=s.charCodeAt(i);return u;
+  }
+  /* small reads (database pages) go through pieces of 256 kB */
+  piece(k){
+    let p=this.pieces.get(k);
+    if(p)this.pieces.delete(k);else p=this.readNow(k*262144,Math.min(this.size,(k+1)*262144));
+    this.pieces.set(k,p);if(this.pieces.size>400)this.pieces.delete(this.pieces.keys().next().value);
+    return p;
+  }
+  at(a,b){
+    b=Math.min(b,this.size);const k=Math.floor(a/262144),o=a-k*262144;
+    if(b<=(k+1)*262144)return this.piece(k).subarray(o,o+b-a);
+    const u=new Uint8Array(b-a);for(let p=a;p<b;){const q=Math.floor(p/262144),e=Math.min(b,(q+1)*262144);u.set(this.piece(q).subarray(p-q*262144,e-q*262144),p-a);p=e}
+    return u;
+  }
+  /* stands in for the file's bytes when SQLite opens it */
+  bytes(){const b={length:this.size,subarray:(a,e)=>this.at(a,e),slice:()=>b};return b}
+}
+
+/* one data stream: where its bytes are in the file. subarray() gives the same bytes as the loaded stream would */
+class DiskBlob{
+  constructor(src,key){this.src=src;this.key=key;this.held=new Map();this.runs=null;this.data=null}
+  /* runs: [offset in the record, file position, length, bytes per page (0: one piece)] */
+  parts(a,b){
+    const out=[],R=this.runs;a+=this.head;b+=this.head;let l=0,h=R.length-1;while(l<h){const m=(l+h+1)>>1;if(R[m][0]<=a)l=m;else h=m-1}
+    for(;a<b;l++){
+      const[o,f,n,c]=R[l],e=Math.min(b,o+n);
+      if(!c)out.push([f+a-o,f+e-o,a-o,0]);
+      else{const x=a-o,y=e-1-o,k=Math.floor(x/c),q=Math.floor(y/c);out.push([f+k*this.page+x-k*c,f+q*this.page+y-q*c+1,x-k*c,c])}
+      a=e;
+    }
+    return out;
+  }
+  build(len,parts,read){
+    const u=new Uint8Array(len);let o=0;
+    for(const[a,b,skip,c]of parts){
+      const raw=read(a,b);if(!c){u.set(raw,o);o+=raw.length;continue}
+      for(let p=0,n=c-skip;p<raw.length;p+=n+this.page-c,n=c){const e=Math.min(raw.length,p+n);u.set(raw.subarray(p,e),o);o+=e-p}
+    }
+    if(o!==len)throw new Error('corrupt data block');return u;
+  }
+  subarray(a,b){
+    if(this.data)return this.data.subarray(a,b);
+    const h=this.held.get(a);if(h&&h.length===b-a)return h;
+    return this.build(b-a,this.parts(a,b),(x,y)=>this.src.readNow(x,y));
+  }
+}
+
+/* takes the time and some channels out of the rows of one row definition, block by block */
+class RowCut{
+  constructor(len,n,cols){this.len=len;this.cap=Math.floor(n/len);this.n=0;this.t=new Float64Array(this.cap);this.cols=cols.map(([g,o,z])=>({g,o,z,b:new Uint8Array(this.cap*z)}));this.carry=new Uint8Array(len);this.cl=0}
+  rows(p,pos,k){
+    const L=this.len,r=this.n;
+    if(r+k>this.cap){const cap=Math.max(r+k,Math.ceil(this.cap*1.25)),t=new Float64Array(cap);t.set(this.t.subarray(0,r));this.t=t;for(const c of this.cols){const b=new Uint8Array(cap*c.z);b.set(c.b.subarray(0,r*c.z));c.b=b}this.cap=cap}
+    const d=dv(p);for(let i=0,q=pos;i<k;i++,q+=L)this.t[r+i]=u64(d,q);
+    for(const{o,z,b}of this.cols){
+      let q=pos+8+o,w=r*z;
+      if(z===4)for(let i=0;i<k;i++,q+=L,w+=4){b[w]=p[q];b[w+1]=p[q+1];b[w+2]=p[q+2];b[w+3]=p[q+3]}
+      else if(z===2)for(let i=0;i<k;i++,q+=L,w+=2){b[w]=p[q];b[w+1]=p[q+1]}
+      else if(z===1)for(let i=0;i<k;i++,q+=L)b[w++]=p[q];
+      else for(let i=0;i<k;i++,q+=L,w+=z)for(let j=0;j<z;j++)b[w+j]=p[q+j];
+    }
+    this.n+=k;
+  }
+  feed(p){
+    let pos=0;
+    if(this.cl){const k=Math.min(this.len-this.cl,p.length);this.carry.set(p.subarray(0,k),this.cl);this.cl+=k;pos=k;if(this.cl<this.len)return;this.rows(this.carry,0,1);this.cl=0}
+    const k=Math.floor((p.length-pos)/this.len);if(k)this.rows(p,pos,k);pos+=k*this.len;
+    if(pos<p.length){this.carry.set(p.subarray(pos));this.cl=p.length-pos}
+  }
+  end(){if(this.n<this.cap){this.t=this.t.slice(0,this.n);for(const c of this.cols)c.b=c.b.slice(0,this.n*c.z)}}
+}
+
+class BigSession extends Session{
+  static async open(file,SQL,progress=()=>{}){
+    const s=new BigSession();s.big=true;s.src=new DiskFile(file);
+    s.lru=new Map();s.used=0;s.busy=Promise.resolve();s.batch=BIG.cols*.7;s.sizes=new Map();
+    const db=new SQL.Database(s.src.bytes());
+    try{
+      await s._load({prepare:q=>/ join DataBlobs /.test(q)?s._streamList(db):db.prepare(q)},progress);
+      await s._locate(db,progress);
+    }finally{db.close();s.src.pieces.clear()}
+    return s;
+  }
+  /* the stream list of Session._load, with the place of each stream instead of its bytes */
+  _streamList(db){
+    const st=db.prepare('select s.DataType,s.IndexData,s.DeltasIndex,b.DataBlobGUID from DataStream s join DataBlobs b on b.DataBlobGUID=s.DataStreamGUID order by s.rowid');
+    return{step:()=>st.step(),get:()=>{const r=st.get();return[r[0],r[1],r[2],new DiskBlob(this.src,r[3])]},free:()=>st.free()};
+  }
+  /* find where the bytes of every stream are in the database file (SQLite file format: table b-tree, overflow pages) */
+  async _locate(db,progress){
+    const all=(q,p)=>{const r=[],st=db.prepare(q);if(p)st.bind(p);while(st.step())r.push(st.get());st.free();return r};
+    const key=v=>v instanceof Uint8Array?'b'+Array.from(v).join():typeof v+v,src=this.src;
+    const tick=()=>new Promise(r=>setTimeout(r));
+    let cells=null;
+    try{
+      const root=all("select rootpage from sqlite_master where type='table' and lower(name)='datablobs'")[0][0];
+      const col=all('pragma table_info(DataBlobs)').findIndex(c=>String(c[1]).toLowerCase()==='data');
+      const ids=new Map(all('select rowid,DataBlobGUID,length(Data) from DataBlobs').map(r=>[r[0],r]));
+      const h=src.at(0,100),page=(h[16]<<8|h[17])===1?65536:h[16]<<8|h[17],U=page-h[20],u16=(b,o)=>b[o]<<8|b[o+1],u32=(b,o)=>b[o]*16777216+(b[o+1]<<16|b[o+2]<<8|b[o+3]);
+      const vi=(b,o)=>{let v=0;for(let i=0;i<8;i++){const c=b[o++];v=v*128+(c&127);if(c<128)return[v,o]}return[v*256+b[o++],o]};
+      cells=new Map();const todo=[root];
+      while(todo.length){
+        const pg=todo.pop(),p=src.at((pg-1)*page,pg*page),H=pg===1?100:0,n=u16(p,H+3);
+        if(p[H]===5){for(let i=0;i<n;i++)todo.push(u32(p,u16(p,H+12+i*2)));todo.push(u32(p,H+8));continue}
+        if(p[H]!==13)throw 0;
+        for(let i=0;i<n;i++){
+          let o=u16(p,H+8+i*2),P,id;[P,o]=vi(p,o);[id,o]=vi(p,o);
+          const X=U-35,M=Math.floor((U-12)*32/255)-23,K=M+(P-M)%(U-4),loc=P<=X?P:K<=X?K:M;
+          let[hl,q]=vi(p,o),off=hl,len=0,c=0;if(hl>loc)throw 0;
+          for(;q<o+hl;c++){let t;[t,q]=vi(p,q);const z=t>=12?Math.floor((t-12)/2):[0,1,2,3,4,6,8,8,0,0,0,0][t];if(c===col){len=z;break}off+=z}
+          const r=ids.get(id);if(!r||c!==col||(r[2]||0)!==len)throw 0;
+          cells.set(key(r[1]),{P,head:off,len,loc,at:(pg-1)*page+o,next:P>loc?u32(p,o+loc):0});
+        }
+      }
+      // follow the pages of every stream; pages are checked one by one, so streams stored in pieces are found too
+      const W=32*MIB,win=new Map(),get=k=>{let w=win.get(k);if(!w&&k*W<src.size){w=src.read(k*W,Math.min(src.size,(k+1)*W));w.catch(()=>{});win.set(k,w);while(win.size>5)win.delete(win.keys().next().value)}return w};
+      const want=this.streams.map(s=>cells.get(key(s.key)));if(want.some(c=>!c))throw 0;
+      const total=want.reduce((a,c)=>a+c.P,0)||1;let done=0,said=-1,k=-1,buf=null;
+      for(let i=0;i<want.length;i++){
+        const c=want[i],runs=[[0,c.at,c.loc,0]],cap=U-4;let pg=c.next,o=c.loc,run=null;
+        while(o<c.P){
+          if(!pg||pg*page>src.size)throw 0;
+          const f=(pg-1)*page,j=Math.floor(f/W);
+          if(j!==k){buf=await get(j);k=j;get(j+1);get(j+2);const q=Math.floor((done+o)/total*100);if(q!==said){said=q;progress(`Reading data streams ${q}%`);await tick()}}
+          const n=Math.min(cap,c.P-o);
+          if(run&&run[1]+run[3]/cap*page===f)run[2]+=n,run[3]+=cap;else runs.push(run=[o,f,n,cap]);
+          o+=n;pg=u32(buf,f-k*W);
+        }
+        if(pg)throw 0;done+=c.P;
+        const s=this.streams[i];s.head=c.head;s.page=page;s.length=c.len;
+        s.runs=runs.map(([a,f,n,x],m)=>m?[a,f+4,n,cap]:[a,f,n,0]);
+      }
+    }catch(e){
+      if(e!==0&&!(e instanceof TypeError)&&!/rowid/.test(e&&e.message))throw e;
+      // a database laid out in another way: SQLite reads the streams, and they stay in memory
+      let i=0;for(const s of this.streams){s.runs=null;s.data=all('select Data from DataBlobs where DataBlobGUID=?',[s.key])[0][0];if(++i%5===0){progress(`Reading data streams ${i} of ${this.streams.length}`);await tick()}}
+    }
+  }
+  /* ---- data in memory: least recently used goes first ---- */
+  _touch(k){const v=this.lru.get(k);if(!v)return null;this.lru.delete(k);this.lru.set(k,v);return v}
+  _put(k,v){const o=this.lru.get(k);if(o){this.lru.delete(k);this.used-=o.n}this.lru.set(k,v);this.used+=v.n}
+  _drop(k,v){this.lru.delete(k);this.used-=v.n;if(v.off)for(const[s,o]of v.off)s.held.delete(o)}
+  _room(n){for(const[k,v]of this.lru){if(this.used+n<=BIG.cols)break;this._drop(k,v)}}
+  trim(){for(const[k,v]of this.lru)this._drop(k,v);this._cache.clear();this._at=null}
+  _chs(id){const r=[];for(const p of this.groups.get(id)||[])for(const g of p.chs)r.push(g);return r}
+  _row(key){
+    let r=this.sizes.get(key);if(r)return r;
+    let len=0;for(const[,o,z]of this.rowDefs.get(key))len=Math.max(len,o+z);len+=8;
+    const ents=(this.index.get(key+TWO32)||[]).slice().sort((a,b)=>a.t0-b.t0);let n=0;for(const e of ents)n+=e.ulen;
+    this.sizes.set(key,r={len,ents,n,c:Math.floor(n/len)});return r;
+  }
+  _cost(g){const r=this.rowOf.get(g);if(r)return this._row(r[0]).c*r[2];let n=0;for(const e of this.index.get(g)||[])n+=e.clen;return n}
+  _has(g){const r=this.rowOf.get(g);return r?this.lru.has('c'+g)&&this.lru.has('t'+r[0]):this.lru.has('p'+g)}
+  ready(id){return this._cache.has(id)||this._chs(id).every(g=>this._has(g))}
+  cost(id){let n=0;for(const g of this._chs(id))n+=this._cost(g);return n}
+  /* ---- reading: what is missing for these channels, in windows of about BIG.win bytes ---- */
+  _plan(gs){
+    const rows=new Map(),per=[];let bytes=0;
+    for(const g of new Set(gs)){
+      const r=this.rowOf.get(g);
+      if(this._has(g)){if(r)this._touch('t'+r[0]);this._touch((r?'c':'p')+g);continue}
+      bytes+=this._cost(g);if(!r){per.push(g);continue}
+      let a=rows.get(r[0]);if(!a){rows.set(r[0],a=[]);bytes+=this._row(r[0]).c*8}a.push([g,r[1],r[2]]);
+    }
+    if(!rows.size&&!per.length)return null;
+    this._room(bytes);
+    const seq=[],one=[],cuts=[];
+    for(const[key,cols]of rows){
+      const R=this._row(key),cut=new RowCut(R.len,R.n,cols);cuts.push([key,cut]);
+      const a=R.ents.map(e=>({e,cut,s:this.streams[e.si],o:e.off,n:e.clen}));
+      let up=true;for(let i=1;i<a.length&&up;i++){const x=a[i-1].e,y=a[i].e;up=x.si<y.si||x.si===y.si&&x.off<=y.off}
+      if(up)for(const x of a)one.push(x);else seq.push(a);
+    }
+    const held=new Map();
+    for(const g of per){
+      const off=[];held.set(g,{n:0,off});
+      for(const e of this.index.get(g)||[]){
+        const s=this.streams[e.si];one.push({e,g,s,o:e.off,n:e.clen});off.push([s,e.off]);
+        const d=this.deltas.get(g+'_'+e.t0);if(d){const q=this.streams[d[0]];one.push({e:{si:d[0],off:d[1]},g,s:q,o:d[1],n:d[2]});off.push([q,d[1]])}
+      }
+    }
+    one.sort((x,y)=>x.e.si-y.e.si||x.e.off-y.e.off);seq.push(one);
+    const wins=[];for(const q of seq){let w=null,n=0;for(const x of q){if(!w||n>=BIG.win)wins.push(w=[]),n=0;w.push(x);n+=x.n}}
+    return{wins,
+      use:w=>{for(const x of w)if(x.cut){x.cut.feed(this.block(x.e));x.s.held.delete(x.o)}else held.get(x.g).n+=x.n},
+      end:()=>{for(const[key,c]of cuts){c.end();this._put('t'+key,{n:c.t.byteLength,t:c.t});for(const x of c.cols)this._put('c'+x.g,{n:x.b.byteLength,b:x.b})}for(const[g,v]of held)this._put('p'+g,v)},
+      undo:()=>{for(const w of wins)for(const x of w)x.s.held.delete(x.o)}};
+  }
+  /* file ranges of a window, neighbours joined */
+  _ranges(w){
+    const job=[],a=[];for(const x of w)if(!x.s.data&&x.n){const p=x.s.parts(x.o,x.o+x.n);job.push([x,p]);for(const q of p)a.push([q[0],q[1]])}
+    a.sort((x,y)=>x[0]-y[0]);const R=[];let l=null;
+    for(const[s,e]of a){if(l&&s-l[1]<=65536&&e-l[0]<=16*MIB)l[1]=Math.max(l[1],e);else R.push(l=[s,e])}
+    return{job,R};
+  }
+  _hold({job,R},B){
+    const read=(a,b)=>{let l=0,h=R.length-1;while(l<h){const m=(l+h+1)>>1;if(R[m][0]<=a)l=m;else h=m-1}while(l>0&&b>R[l][1])l--;return B[l].subarray(a-R[l][0],b-R[l][0])};
+    for(const[x,p]of job)x.s.held.set(x.o,x.s.build(x.n,p,read));
+  }
+  async _load1(w){
+    const q=this._ranges(w),B=new Array(q.R.length);let i=0;
+    const go=async()=>{while(i<q.R.length){const k=i++;B[k]=await this.src.read(q.R[k][0],q.R[k][1])}};
+    await Promise.all([go(),go(),go(),go(),go(),go()]);this._hold(q,B);
+  }
+  /* read these channels from the file, the page stays usable */
+  fetch(ids,progress=()=>{}){const r=this.busy.then(()=>this._fetch(ids,progress));this.busy=r.catch(()=>{});return r}
+  async _fetch(ids,progress){
+    const P=this._plan([].concat(...ids.filter(i=>!this._cache.has(i)).map(i=>this._chs(i))));if(!P)return;
+    const W=P.wins;let next=W.length?this._load1(W[0]):null;
+    try{
+      for(let i=0;i<W.length;i++){
+        const cur=next;next=i+1<W.length?this._load1(W[i+1]):null;if(next)next.catch(()=>{});
+        await cur;P.use(W[i]);progress((i+1)/W.length);
+      }
+      P.end();
+    }catch(e){if(next)await next.catch(()=>{});P.undo();throw e}
+  }
+  /* the same at once, when a channel is needed that was not read before */
+  _fetchNow(gs){const P=this._plan(gs);if(!P)return;try{for(const w of P.wins){const q=this._ranges(w);this._hold(q,q.R.map(([a,b])=>this.src.readNow(a,b)));P.use(w)}P.end()}catch(e){P.undo();throw e}}
+  /* order to read many channels with the fewest passes over the file, and the batches for it */
+  order(list){const k=r=>{const g=this._chs(r.id)[0],q=this.rowOf.get(g);return q?[0,q[0],q[1]]:[1,g,0]};return list.map(r=>[k(r),r]).sort(([a],[b])=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(x=>x[1])}
+  async ahead(list,i,progress){
+    if(this._at&&this._at.list===list&&i>=this._at.i&&i<this._at.j)return;
+    for(;;){
+      let j=i,n=0;while(j<list.length){const c=this.cost(list[j].id);if(j>i&&n+c>this.batch)break;n+=c;j++}
+      try{await this.fetch(list.slice(i,j).map(r=>r.id),progress);this._at={list,i,j};return}
+      catch(e){if(!(e instanceof RangeError)||j-i<2)throw e;this.trim();this.batch=Math.max(n/2,MIB)}
+    }
+  }
+  readChannel(g){
+    const r=this.rowOf.get(g);if(!this._has(g))this._fetchNow([g]);
+    if(!r){this._touch('p'+g);return this.readPeriodic(g)}
+    const t=this._touch('t'+r[0]).t,b=this._touch('c'+g).b;
+    return[t,typed(b,this.channels.get(g).dtype,t.length)];
+  }
+  read(id){
+    const r=super.read(id),C=this._cache;let n=0;for(const[t,v]of C.values())n+=t.byteLength+v.byteLength;
+    for(const[k,[t,v]]of C){if(n<=BIG.series||k===id)break;n-=t.byteLength+v.byteLength;C.delete(k)}
+    return r;
+  }
+}
 function merge(a,b){
   const[ta,va]=a,[tb,vb]=b,n=ta.length+tb.length,T=new Float64Array(n),V=new Float64Array(n);let i=0,j=0;
   for(let k=0;k<n;k++){
@@ -746,8 +1008,8 @@ function parseText(text,name){
 function makeFrame(src,patterns){
   const pat=(role,bank)=>{const p=patterns[role];return p&&typeof p==='object'?(p[bank]||''):String(p||'').replace(/\{b\}/g,bank)};
   const get=(role,bank)=>{const k=resolve(src.reg,pat(role,bank),bank);return k===null||k===undefined?null:src.series(k);};
-  const miss=[];
-  for(const[k,l,,opt,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const p=pat(k,b);if(!p)continue;if(get(k,b)===null)miss.push({role:k,label:l,bank:common?0:b,opt,name:baseName(p)});}
+  const miss=[],none=(k,b)=>{if(!src.has)return get(k,b)===null;const id=resolve(src.reg,pat(k,b),b);return id===null||id===undefined||!src.has(id)};
+  for(const[k,l,,opt,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const p=pat(k,b);if(!p)continue;if(none(k,b))miss.push({role:k,label:l,bank:common?0:b,opt,name:baseName(p)});}
   return{name:src.name,len:src.len,dt:src.dt,t:src.t,get,miss};
 }
 
@@ -875,6 +1137,9 @@ function propose(M,C,W,o){
 
 /* ---------- .ssn2 source (uses Session from the Session Checker) ---------- */
 /* .ssn2 run: channels are put on one time grid at the logged rate of the channels used (setRate), hold last value */
+/* 1/median time step, counted instead of sorted (large sessions) */
+function stepHz(T){const m=new Map();let n=0;for(let i=1;i<T.length;i++){const x=T[i]-T[i-1];if(x>0){n++;m.set(x,(m.get(x)||0)+1)}}
+  if(T.length<3||!n)return 0;let k=n>>1;for(const x of[...m.keys()].sort((a,b)=>a-b)){const c=m.get(x);if(k<c)return 1e9/x;k-=c}}
 function ssn2Source(S,name,names){
   const pairs=[];
   for(const[id,g]of S.groups){const n=names.get(id);if(!n)continue;const app=g[0].app||'';pairs.push([n.includes(':')||!app?n:n+':'+app,id]);}
@@ -882,9 +1147,9 @@ function ssn2Source(S,name,names){
   const t0=S.info.start,t1=S.info.end;
   const src={kind:'ssn2',name,reg,session:S,dt:0.1,t:new Float64Array(0),len:0,rate:0,info:''};
   const raw=new Map(),cache=new Map();
-  const read=id=>{if(!raw.has(id))raw.set(id,S.read(id));return raw.get(id)};
+  const read=S.big?id=>S.read(id):id=>{if(!raw.has(id))raw.set(id,S.read(id));return raw.get(id)};
   /* logged rate of a channel: median time step of its samples */
-  src.loggedHz=id=>{const[T]=read(id);if(T.length<3)return 0;const d=[];for(let i=1;i<T.length;i++){const x=T[i]-T[i-1];if(x>0)d.push(x)}if(!d.length)return 0;d.sort((a,b)=>a-b);return 1e9/d[d.length>>1]};
+  src.loggedHz=id=>{const[T]=read(id);if(S.big)return stepHz(T);if(T.length<3)return 0;const d=[];for(let i=1;i<T.length;i++){const x=T[i]-T[i-1];if(x>0)d.push(x)}if(!d.length)return 0;d.sort((a,b)=>a-b);return 1e9/d[d.length>>1]};
   src.setRate=hz=>{hz=Math.max(1,Math.min(1000,Math.round(hz)||10));if(hz===src.rate)return;src.rate=hz;src.dt=1/hz;
     const N=Math.max(0,Math.floor((t1-t0)/1e9*hz));src.len=N;src.t=new Float64Array(N);for(let i=0;i<N;i++)src.t[i]=t0/1e9+i*src.dt;cache.clear();
     src.info=`${S.info.identifier} · ${pairs.length.toLocaleString()} named parameters · ${hz} Hz`};
@@ -892,6 +1157,8 @@ function ssn2Source(S,name,names){
     const N=src.len,dt=src.dt,r=new Float64Array(N);let j=0;
     for(let i=0;i<N;i++){const tn=t0+i*dt*1e9;while(j+1<T.length&&T[j+1]<=tn)j++;r[i]=T[j]<=tn?V[j]:NaN}
     cache.set(id,r);return r};
+  src.free=()=>cache.clear();
+  if(S.big)src.has=id=>S._chs(id).some(g=>{const q=S.rowOf.get(g);return q?S._row(q[0]).c>0:(S.index.get(g)||[]).some(e=>e.ulen>0)}); // without reading the channel
   src.setRate(10);
   return src;
 }
@@ -1028,11 +1295,20 @@ function renderNames(){
 /* ---------- runs ---------- */
 let SQLp=null;
 const sql=()=>SQLp||(SQLp=initSqlJs({wasmBinary:Uint8Array.from(atob(WASM_B64),c=>c.charCodeAt(0))}));
+/* a session is read into memory while all open sessions together stay below what Chrome can load; else it stays on disk
+   (BigSession above, as in the Session Checker) and only the channels in use are read from the file */
+const trimBig=keep=>{for(const r of st.runs)if(r.S&&r.S.big&&r.S!==keep)r.S.trim()};
+async function openSession(f,say){
+  const SQL=await sql(),mem=st.runs.reduce((n,r)=>n+(r.S&&r.S.mem||0),0);
+  if(mem+f.size<=BIG.from)try{const S=await Session.open(new Uint8Array(await f.arrayBuffer()),SQL,say);S.mem=f.size;return S}
+  catch(e){if(!(e instanceof RangeError)&&e.name!=='NotReadableError')throw e}
+  trimBig();return BigSession.open(f,SQL,say);
+}
 async function addFiles(list){
   for(const f of list){
     try{
       status(`Opening ${f.name} …`,'busy');await tick();
-      if(/\.ssn2$/i.test(f.name)){const SQL=await sql(),S=await Session.open(new Uint8Array(await f.arrayBuffer()),SQL,t=>status(t+' …','busy'));st.runs.push({file:f.name,S,src:null})}
+      if(/\.ssn2$/i.test(f.name)){const S=await openSession(f,t=>status(t+' …','busy'));st.runs.push({file:f.name,S,src:null})}
       else st.runs.push({file:f.name,src:parseText(await f.text(),f.name)});
       st.use[f.name]=true;
     }catch(e){status(`Could not open ${f.name}: ${e.message}`,'err');return}
@@ -1146,14 +1422,38 @@ function ready(){
   if(p.length)return status(p.length===1?p[0]:`${p.length} things to fix before calculating`,p.length&&st.runs.length?'err':'');
   status(`${st.runs.length} run${st.runs.length>1?'s':''} ready`,'ok');
 }
-function calc(){
+/* large run: read the channels in use from the file, set the rate, put them on the time grid */
+async function loadBig(r,ids){
+  const S=r.S,list=[...new Set(ids)].map(id=>({id})),say=p=>status(`Reading ${r.file} from disk … ${Math.round(p*100)}%`,'busy');let hz=0;
+  trimBig(S);S._at=null;
+  for(let i=0;i<list.length;i++){await S.ahead(list,i,say);hz=Math.max(hz,r.src.loggedHz(list[i].id))}
+  r.src.setRate(hz||10);S._at=null;
+  for(let i=0;i<list.length;i++){await S.ahead(list,i,say);r.src.series(list[i].id);await tick()}
+}
+/* calculation when a run is read from disk: one run after the other, same steps and results */
+async function calcBig(X){
+  const comb=cfg.C.combine,avg=avgMap(map(1),map(2)),res={1:[],2:[],avg},M={1:map(1),2:map(2)},roles=structuredClone(cfg.roles),F={...cfg.F};
+  for(const x of st.runs.slice()){const r={...x},big=r.S&&r.S.big;
+    if(r.S){const ids=[];for(const[k,,,,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const id=resolve(r.src.reg,roles[k][b]||'',b);if(id!==null&&id!==undefined)ids.push(id)}
+      if(big)await loadBig(r,ids);else{let hz=0;for(const id of ids)hz=Math.max(hz,r.src.loggedHz(id));r.src.setRate(hz||10)}}
+    for(const b of[1,2]){status(`Calculating ${r.file} · bank ${b} …`,'busy');await tick();const fr=makeFrame(r.src,roles);
+      res[b].push({name:r.file,r:analyse(fr,b,comb?avg:M[b],F,X,M[b]),dur:fr.len*fr.dt,dt:fr.dt})}
+    if(big)r.src.free()}
+  st.res=res;
+}
+async function calc(){
   const p=problems();if(p.length){ready();$('#calcMsg').scrollIntoView({behavior:'smooth',block:'center'});return}
+  const X={...FALLBACK,...cfg.X};
+  if(st.runs.some(r=>r.S&&r.S.big)){
+    if(st.calc)return;st.calc=true;$('#btnCalc').disabled=true;
+    try{await calcBig(X)}catch(e){console.error(e);status('Could not calculate: '+e.message,'err');return}finally{st.calc=false;$('#btnCalc').disabled=false}
+  }else{
   st.res={1:[],2:[]};
   const comb=cfg.C.combine,avg=avgMap(map(1),map(2));st.res.avg=avg;
-  const X={...FALLBACK,...cfg.X};
   for(const r of st.runs)if(r.S){let hz=0;for(const[k,,,,common]of ROLE_DEFS)for(const b of common?[1]:[1,2]){const id=resolve(r.src.reg,cfg.roles[k][b]||'',b);if(id!==null&&id!==undefined)hz=Math.max(hz,r.src.loggedHz(id))}r.src.setRate(hz||10)}
   for(const b of[1,2])for(const r of st.runs){const fr=makeFrame(r.src,cfg.roles);
     st.res[b].push({name:r.file,r:analyse(fr,b,comb?avg:map(b),cfg.F,X,map(b)),dur:fr.len*fr.dt,dt:fr.dt})}
+  }
   $('#outPanel').hidden=false;$('#mapPanel').hidden=false;renderRunTab();drawOut();
   showProblems([]);$('#mapPanel').scrollIntoView({behavior:'smooth'});
 }
