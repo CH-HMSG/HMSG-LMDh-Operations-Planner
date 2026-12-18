@@ -761,20 +761,21 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start: 4600 km - Expected Finish: 5600 km",
+          "notes": "",
           "expKmOverride": 1000,
           "chassis": "15",
           "actKm": 414.1
         },
         {
           "engine": "14A",
-          "notes": "Start: 3600 km - Expected Finish: 3600 km"
+          "notes": ""
         },
         {
           "engine": "16A",
-          "notes": "Spare - Start: 3600 km - Expected Finish: 8600 km",
+          "notes": "",
           "expKmOverride": 5000,
-          "chassis": "22"
+          "chassis": "22",
+          "actKm": 3782.9
         }
       ],
       "attendance": [
