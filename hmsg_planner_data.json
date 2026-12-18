@@ -1407,8 +1407,9 @@
       "engineAssignments": [
         {
           "engine": "12A",
-          "notes": "Start : 4438.8km New oil tank and airbox",
-          "chassis": "15"
+          "notes": "New oil tank and airbox",
+          "chassis": "15",
+          "actKm": 173.1
         },
         {
           "engine": "14A",
@@ -1417,7 +1418,8 @@
         {
           "engine": "16A",
           "notes": "",
-          "chassis": "22"
+          "chassis": "22",
+          "actKm": 23.1
         }
       ],
       "attendance": [
