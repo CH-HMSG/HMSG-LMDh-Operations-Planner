@@ -763,7 +763,8 @@
           "engine": "12A",
           "notes": "Start: 4600 km - Expected Finish: 5600 km",
           "expKmOverride": 1000,
-          "chassis": "15"
+          "chassis": "15",
+          "actKm": 414.1
         },
         {
           "engine": "14A",
