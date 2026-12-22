@@ -1085,7 +1085,8 @@
       "location": "Sao Paulo",
       "startDate": "2027-07-07",
       "endDate": "2027-07-11",
-      "notes": ""
+      "notes": "",
+      "expKm": 1700
     },
     {
       "id": "E_0raynff",
@@ -1099,7 +1100,8 @@
       "location": "Austin",
       "startDate": "2027-09-08",
       "endDate": "2027-09-12",
-      "notes": ""
+      "notes": "",
+      "expKm": 1600
     },
     {
       "id": "E_fn4dqn9",
@@ -1113,7 +1115,8 @@
       "location": "Fuji",
       "startDate": "2027-09-22",
       "endDate": "2027-09-26",
-      "notes": ""
+      "notes": "",
+      "expKm": 1600
     },
     {
       "id": "E_3czuzxb",
@@ -1127,7 +1130,8 @@
       "location": "Bahrain",
       "startDate": "2027-11-02",
       "endDate": "2027-11-06",
-      "notes": ""
+      "notes": "",
+      "expKm": 2000
     },
     {
       "id": "E_fukzsta",
