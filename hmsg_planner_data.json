@@ -1505,13 +1505,13 @@
         }
       ],
       "attendance": [],
-      "eventCode": "270225_ARA",
-      "name": "Aragon Endurance",
+      "eventCode": "270223_PRC",
+      "name": "PRC Endurance",
       "eventType": "Test",
       "status": "Draft",
-      "location": "Aragon",
-      "startDate": "2027-02-25",
-      "endDate": "2027-02-26",
+      "location": "Le Castellet",
+      "startDate": "2027-02-23",
+      "endDate": "2027-02-24",
       "notes": "36h tbc - ch15",
       "expKm": 7056
     },
