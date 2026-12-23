@@ -956,7 +956,7 @@
       "engineAssignments": [
         {
           "engine": "17A",
-          "notes": " Start: 3700km* - End: 5500km",
+          "notes": "",
           "chassis": "21"
         },
         {
@@ -965,7 +965,7 @@
         },
         {
           "engine": "19A",
-          "notes": " Start: 3700km* - End: 5500km",
+          "notes": "",
           "chassis": "20"
         },
         {
@@ -1024,12 +1024,12 @@
       "engineAssignments": [
         {
           "engine": "18A",
-          "notes": "Start: 0km - End: 1800km",
+          "notes": "",
           "chassis": "21"
         },
         {
           "engine": "20A",
-          "notes": "Start: 0km - End: 1800km",
+          "notes": "",
           "chassis": "20"
         }
       ],
@@ -1050,15 +1050,15 @@
       "engineAssignments": [
         {
           "engine": "18A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue"
+          "notes": ""
         },
         {
           "engine": "20A",
-          "notes": "Start: 1800km* - End: 3600km - Prologue"
+          "notes": ""
         },
         {
           "engine": "22A",
-          "notes": "Start: 0km - End: 5600km - EL4/Q/WUP/Race",
+          "notes": "",
           "chassis": "21"
         }
       ],
@@ -1503,7 +1503,7 @@
       "engineAssignments": [
         {
           "engine": "08A",
-          "notes": "Start: 300km* - End: 8000km",
+          "notes": "",
           "chassis": "15",
           "expKmOverride": 7056
         }
